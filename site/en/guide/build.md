@@ -35,7 +35,7 @@ Published coordinates:
 </dependency>
 ```
 
-Run `mvn install` for the local repository, or `mvn deploy` once signing and Central Portal credentials are configured.
+Run `mvn install` for the local repository. The `nexus-central-release` profile configures sources, Javadoc, GPG signing and Central Publishing; deployment must be run by the maintainer and confirmed in the Portal as described in [docs/releasing.md](https://github.com/maxid/jaudio/blob/main/docs/releasing.md).
 
 ## Version policy
 
@@ -131,18 +131,28 @@ The user site `maxid/maxid.github.io` binds the custom domain `bit.uscan.cn`, wh
 
 After pushing to `main`, the deployed URL appears in the Actions `deploy` job output or repository Pages settings. The result is a static site and needs no extra server.
 
-## Maven Central release checklist
+## Maven Central release
 
 `pom.xml` already provides:
 
 - namespace `io.github.maxid`, matching GitHub account `maxid`;
-- project URL, developer, SCM, issue management and license metadata;
-- main jar, `all` classifier, tests and version check.
+- project URL, developer `maxid` with email, HTTPS SCM (tag `v${project.version}`), issue management and Apache-2.0 metadata;
+- the `nexus-central-release` profile with `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin` and `central-publishing-maven-plugin` (`publishingServerId=ossrh`, `autoPublish=false`);
+- the release profile skips `maven-shade-plugin`, so Central receives the ~1.7 MB regular jar, sources jar, Javadoc jar and POM; the ~80 MB universal `all` jar is not published to Central and remains on GitHub Releases;
+- main jar, `all` classifier, 42 tests and version checks.
 
-Before the first Central release:
+**Human gate:** deployment and the Central Portal Publish action must be performed by a person; agents do not run `mvn deploy`. The command handed to the maintainer is:
 
-1. Sign in to [Central Portal](https://central.sonatype.com/) with GitHub account `maxid` and confirm the `io.github.maxid` namespace is Verified.
-2. Add `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin` and `central-publishing-maven-plugin` in a `release` profile; decide whether to publish the ~80 MB `all` classifier (publishing it only on GitHub Releases is recommended).
-3. Create a GPG key and publish its public key; store the Central user token and passphrase in CI secrets or `~/.m2/settings.xml`.
-4. Review third-party, decode LGPL and optional encode GPL/LGPL/FDK obligations; make sure tag `v4.5.0` matches SCM metadata.
-5. Upload in manual-publish mode, inspect Portal validation and then publish. Published Central coordinates are immutable.
+```bash
+# run by the maintainer; the passphrase is entered through GPG pinentry, never on the command line
+mvn clean deploy -P nexus-central-release -Dgpg.keyname=58949B19DC4348E1
+```
+
+After confirmation, read-only verification:
+
+```bash
+bash scripts/release/verify-artifacts.sh \
+  --version 4.5.0 --group io.github.maxid --artifact jaudio:jar
+```
+
+See [docs/releasing.md](https://github.com/maxid/jaudio/blob/main/docs/releasing.md) for preflight checks, human Portal confirmation, the existing `v4.5.0` tag note, rollback and credential boundaries. Published Central coordinates are immutable. Review third-party, decode LGPL and optional encode GPL/LGPL/FDK obligations before distribution.

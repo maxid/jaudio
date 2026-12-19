@@ -19,8 +19,9 @@ import java.util.Set;
  * All fields are optional; unsupported combinations are rejected by the selected upstream
  * encoder with a {@link JaudioException}.</p>
  *
- * <p>Options that only apply to codecs outside the default core bundle ({@link #profile},
- * {@link #codec}, {@link #addChapter}) can be used with a locally built full bundle.</p>
+ * <p>Options that only apply to codecs outside the default core bundle
+ * ({@link Builder#profile(String)}, {@link Builder#codec(String)},
+ * {@link Builder#addChapter(double, String)}) can be used with a locally built full bundle.</p>
  */
 public final class EncodeOptions {
     private static final Set<String> APPLICATIONS = setOf("audio", "voip", "lowdelay");

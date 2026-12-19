@@ -35,7 +35,7 @@ mvn clean verify
 </dependency>
 ```
 
-可执行 `mvn install` 安装到本地仓库，或 `mvn deploy` 在配置签名与 Central Portal 凭据后发布。
+可执行 `mvn install` 安装到本地仓库。面向 Maven Central 的 `nexus-central-release` profile 已配置源码、Javadoc、GPG 签名与 Central Publishing，实际部署须由维护者人工执行并完成 Portal 确认，流程见 [docs/releasing.md](https://github.com/maxid/jaudio/blob/main/docs/releasing.md)。
 
 ## 版本策略
 
@@ -139,18 +139,28 @@ GitHub API 返回的正式 URL 是 `https://bit.uscan.cn/jaudio/`；默认的 `h
 
 推送到 `main` 后，Pages URL 可在 Actions 的 `deploy` job 输出或仓库 Pages 设置中查看。站点为纯静态资源，不需要额外服务器。
 
-## 发布到 Maven Central 的准备清单
+## 发布到 Maven Central
 
 当前 `pom.xml` 已配置：
 
 - 命名空间 `io.github.maxid`（对应 GitHub 账号 `maxid`）；
-- 项目 URL、开发者、SCM、issueManagement 与许可证元数据；
-- 主 jar、`all` classifier、测试与版本检查。
+- 项目 URL、开发者 `maxid` 及邮箱、HTTPS SCM（tag `v${project.version}`）、issueManagement 与 Apache-2.0 元数据；
+- `nexus-central-release` profile：`maven-source-plugin`、`maven-javadoc-plugin`、`maven-gpg-plugin` 与 `central-publishing-maven-plugin`（`publishingServerId=ossrh`、`autoPublish=false`）；
+- 发布 profile 跳过 `maven-shade-plugin`，Central 仅接收约 1.7 MB 常规 jar、源码 jar、Javadoc jar 与 POM；约 80 MB 的通用 `all` jar 不在 Central 发布，仍由 GitHub Releases 提供；
+- 主 jar、`all` classifier、42 个测试与版本检查。
 
-正式首次发布前仍需完成：
+**人工门禁**：部署与 Central 控制台 Publish 必须由人执行，Agent 不运行 `mvn deploy`。默认 workflow 与人工交接命令：
 
-1. 在 [Central Portal](https://central.sonatype.com/) 用 GitHub 账号 `maxid` 登录并确认 `io.github.maxid` 命名空间为 Verified；
-2. 在 `release` profile 中加入 `maven-source-plugin`、`maven-javadoc-plugin`、`maven-gpg-plugin` 与 `central-publishing-maven-plugin`，决定是否将约 80 MB 的 `all` classifier 一并发布（更推荐仅在 GitHub Releases 提供）；
-3. 创建 GPG 密钥并发布公钥，在 CI Secrets 或 `~/.m2/settings.xml` 中提供 Central User Token 与签名口令；
-4. 核对第三方许可证、解码侧 LGPL 与可选编码侧 GPL/LGPL/FDK 合规，确认版本标签 `v4.5.0` 与 SCM 信息一致；
-5. 先以手动发布模式上传并由 Portal 校验，再确认发布；Central 上已发布的 GAV 不可修改。
+```bash
+# 由维护者在终端执行；口令通过 GPG pinentry 输入，不写入命令行
+mvn clean deploy -P nexus-central-release -Dgpg.keyname=58949B19DC4348E1
+```
+
+上线后只读校验：
+
+```bash
+bash scripts/release/verify-artifacts.sh \
+  --version 4.5.0 --group io.github.maxid --artifact jaudio:jar
+```
+
+完整的前置检查、人工上线确认、`v4.5.0` 既有 tag 说明、失败回滚与凭据边界见 [docs/releasing.md](https://github.com/maxid/jaudio/blob/main/docs/releasing.md)。Central 上已发布的 GAV 不可覆盖或删除；第三方许可证、解码侧 LGPL 与可选编码侧 GPL/LGPL/FDK 合规须在分发前核对。

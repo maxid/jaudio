@@ -28,13 +28,18 @@
     <developer>
       <id>maxid</id>
       <name>maxid</name>
-      <url>https://github.com/maxid</url>
+      <email>maxid@qq.com</email>
+      <organizationUrl>https://github.com/maxid/jaudio</organizationUrl>
+      <roles>
+        <role>owner</role>
+        <role>developer</role>
+      </roles>
     </developer>
   </developers>
 
   <scm>
-    <connection>scm:git:git://github.com/maxid/jaudio.git</connection>
-    <developerConnection>scm:git:ssh://git@github.com/maxid/jaudio.git</developerConnection>
+    <connection>scm:git:https://github.com/maxid/jaudio.git</connection>
+    <developerConnection>scm:git:https://github.com/maxid/jaudio.git</developerConnection>
     <url>https://github.com/maxid/jaudio</url>
     <tag>v${project.version}</tag>
   </scm>
@@ -195,4 +200,88 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!--
+      Maven Central publishing profile. Run by a human only:
+        mvn clean deploy -P nexus-central-release -Dgpg.keyname=58949B19DC4348E1
+      It publishes the regular jar plus -sources and -javadoc jars. The ~80 MB
+      universal "-all" jar stays a GitHub Releases artifact and is skipped here.
+    -->
+    <profile>
+      <id>nexus-central-release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-shade-plugin</artifactId>
+            <configuration>
+              <skip>true</skip>
+            </configuration>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>attach-sources</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>jar-no-fork</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.12.0</version>
+            <configuration>
+              <release>${maven.compiler.release}</release>
+              <encoding>UTF-8</encoding>
+              <docencoding>UTF-8</docencoding>
+              <charset>UTF-8</charset>
+              <doclint>all,-missing</doclint>
+              <quiet>true</quiet>
+              <failOnError>true</failOnError>
+            </configuration>
+            <executions>
+              <execution>
+                <id>attach-javadocs</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>jar</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.5</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.10.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>ossrh</publishingServerId>
+              <autoPublish>false</autoPublish>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

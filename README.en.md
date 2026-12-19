@@ -114,7 +114,7 @@ Use `;` as classpath separator on Windows.
 
 ### Option B: Maven dependency
 
-jaudio is not yet published to Maven Central. Download from [GitHub Releases](https://github.com/maxid/jaudio/releases) or run `mvn install` first:
+`pom.xml` includes the `nexus-central-release` profile for Maven Central; deployment and Portal confirmation are performed manually by the maintainer, as described in [docs/releasing.md](docs/releasing.md). Until `4.5.0` resolves from Central, download from [GitHub Releases](https://github.com/maxid/jaudio/releases) or run `mvn install` first:
 
 ```xml
 <dependency>
@@ -297,12 +297,14 @@ src/main/resources/io/github/maxid/jaudio/   jaudio-bundle.js + jaudio-encode-bu
 scripts/build-js.mjs                         reproducible dual-upstream builder (--full/--target/--out-dir)
 scripts/js/                                  two bridge entries and bare-V8 host shims
 scripts/check-version.mjs                    release + both upstream pin consistency check
+scripts/release/                             read-only Central preflight and post-publish artifact verification
 src/test/                                    42 tests and tiny fixtures with provenance
 benchmarks/                                  harness source, five result JSON files, sync script
 site/                                        VitePress bilingual site, Vue benchmark components and snapshots
 examples/Smoke.java                          standalone universal-jar smoke example
 licenses/                                    third-party license texts (decode/encode/Javet)
 docs/ARCHITECTURE.md                         Chinese architecture and design record
+docs/releasing.md                            Central release policy, human deployment handoff and rollback
 ```
 
 ### Version consistency
@@ -317,7 +319,7 @@ docs/ARCHITECTURE.md                         Chinese architecture and design rec
 ### GitHub Pages and CI
 
 - [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs on pushes to `main` or `workflow_dispatch`, uses Node.js 22 for `npm ci && npm run build`, uploads `site/.vitepress/dist` and deploys with `actions/deploy-pages`; the inherited custom domain serves it at `https://bit.uscan.cn/jaudio/`. Pages is enabled for this repository with Source: GitHub Actions; a recreated repository must enable it again under Settings → Pages.
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a Temurin 11 `mvn verify` and universal-jar smoke matrix on Linux x64/arm64, macOS arm64/x64 and Windows x64, plus Node 22 jobs for bundle reproducibility, version alignment and VitePress site build.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a Temurin 11 `mvn verify` and universal-jar smoke matrix on Linux x64/arm64, macOS arm64/x64 and Windows x64, plus Node 22 jobs for bundle reproducibility, version alignment and VitePress site build, and a JDK 17 Central release artifact preview that skips GPG and verifies POM/regular jar/sources/javadoc generation without an `-all.jar`.
 
 ## Verification
 
@@ -326,9 +328,10 @@ Executed and passing locally and in CI:
 - `mvn clean verify`: **all 42 tests pass**. Thirty decode/API tests cover 20 real-fixture cases, exact WAV samples, bit-exact FLAC/AIFF/CAF, aliases, M4A rejection, malformed input, path/stream overloads, immutability, concurrency and close; twelve encode tests cover WAV/AIFF/CAF/FLAC/WavPack 16/24-bit round trips, WavPack hybrid, QOA, GSM, Ogg Vorbis, Opus, WebM/OpusHead, `AudioData`→FLAC, aliases, missing-encoder rejection, invalid PCM/options, tags/markers/regions, immutability, concurrent encode and closed-engine rejection.
 - Encode round trips are checked through the independent decode bundle for sample rate, channels, frame count, PCM error and container magic/OpusHead. Tests also cover out-of-range builder arguments and upstream GSM/FLAC constraint errors.
 - Full benchmark run: decode 16 formats × 2 s + 15 s mixed (11,570 calls, 0 errors) and decode concurrency at 1/2/4/8 engines × 3 rounds + shared engine; encode 10 formats × 2 s + 15 s mixed (3,396 calls, 0 errors) and encode concurrency across 3 rounds + shared engine; 250 ms host/JVM CPU, load and heap samples.
-- The universal jar (`examples/Smoke.java`) ran multi-format decode on macOS arm64, macOS x86_64 (Rosetta), Linux arm64 and Linux x86_64 (Docker). JDK 11 (Corretto 11.0.28) and JDK 17 (Tencent Kona) both run it.
+- The universal jar (`examples/Smoke.java`) decoded and completed a FLAC encode round trip on macOS arm64, macOS x86_64 (Rosetta), Linux arm64 and Linux x86_64 (Docker). JDK 11 (Corretto 11.0.28) and JDK 17 (Tencent Kona) both run it.
 - A Maven consumer declaring only `io.github.maxid:jaudio:4.5.0` compiled and ran, resolving all five platform artifacts transitively.
 - Optional full build verified locally: 12 extra/regression decode fixtures succeeded (M4A/AAC/ALAC/AC-3/DTS/APE/WMA/E-AC-3/MP4/WebM/AVI/WAV); encode additionally produced MP3, AAC/HE-AAC, M4A(AAC/ALAC/FLAC) and MP4(Opus). Default core bundles were restored and rebuilt afterwards.
+- Maven Central release preview: `mvn -P nexus-central-release -Dgpg.skip=true clean verify` passed all 42 tests and produced `jaudio-4.5.0.jar`, `-sources.jar` and `-javadoc.jar`, with `maven-shade-plugin` skipped in the profile (no `-all.jar`). A broken Javadoc link was fixed. Real GPG signing (the passphrase is entered by the maintainer), `mvn deploy` and Central Portal Publish confirmation remain human actions; see [docs/releasing.md](docs/releasing.md).
 - Site: `npm ci` (Node 22/npm 10) and `npm run build` (Node 22 and 24) succeed; Chromium desktop/mobile screenshots with Chinese/English homes, guides and performance pages show zero console errors or failed requests; production HTML internal references and document links validate.
 - GitHub Actions: after pushing this release commit, the five-platform CI matrix (including Windows x64, macOS arm64/x64 and Linux arm64/x64), site, bundle and version jobs, the tag `v4.5.0` run and Pages build/deploy are verified against Actions and the live site.
 

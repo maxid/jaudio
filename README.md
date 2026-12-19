@@ -114,7 +114,7 @@ Windows 下 classpath 分隔符是 `;`。
 
 ### 方式 B：Maven 依赖
 
-`jaudio` 尚未发布到 Maven Central。可下载 [GitHub Releases](https://github.com/maxid/jaudio/releases) 产物，或先 `mvn install`：
+`pom.xml` 已配置面向 Maven Central 的 `nexus-central-release` profile；实际部署与控制台确认由维护者人工执行，流程见 [docs/releasing.md](docs/releasing.md)。在 Central 可解析到 `4.5.0` 之前，可下载 [GitHub Releases](https://github.com/maxid/jaudio/releases) 产物或先 `mvn install`：
 
 ```xml
 <dependency>
@@ -297,12 +297,14 @@ src/main/resources/io/github/maxid/jaudio/   jaudio-bundle.js + jaudio-encode-bu
 scripts/build-js.mjs                         双上游可复现 bundle 构建（--full/--target/--out-dir）
 scripts/js/                                  两个桥接入口与裸 V8 宿主垫片
 scripts/check-version.mjs                    发布版本与两个上游 pin 的一致性检查
+scripts/release/                             Central 只读前置检查与上线后制品校验
 src/test/                                    42 个测试与小型夹具及来源
 benchmarks/                                  基准 Java 源码、五份结果 JSON、同步脚本
 site/                                        VitePress 中英文站点、Vue 性能组件与实测数据快照
 examples/Smoke.java                          独立通用 jar 冒烟示例
 licenses/                                    第三方许可证正文（decode/encode/Javet）
 docs/ARCHITECTURE.md                         中文架构与设计记录
+docs/releasing.md                            Maven Central 发布规范、人工部署交接与回退
 ```
 
 ### 版本一致性检查
@@ -317,7 +319,7 @@ docs/ARCHITECTURE.md                         中文架构与设计记录
 ### GitHub Pages 与 CI
 
 - [`.github/workflows/pages.yml`](.github/workflows/pages.yml)：推送到 `main` 或 `workflow_dispatch`，Node.js 22 执行 `npm ci && npm run build`，上传 `site/.vitepress/dist` 并通过 `actions/deploy-pages` 部署到继承的自定义域名 `https://bit.uscan.cn/jaudio/`。仓库 Pages 已启用为 GitHub Actions 来源；重建仓库时需重新在 Settings → Pages 启用。
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：测试矩阵为 Linux x64/arm64、macOS arm64/x64、Windows x64 上的 Temurin 11 `mvn verify` 与通用 jar 冒烟；另有 Node 22 上的 bundle 可复现性、版本一致性、VitePress 站点构建 job。
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml)：测试矩阵为 Linux x64/arm64、macOS arm64/x64、Windows x64 上的 Temurin 11 `mvn verify` 与通用 jar 冒烟；另有 Node 22 上的 bundle 可复现性、版本一致性、VitePress 站点构建 job，以及 JDK 17 上跳过 GPG 的 Central 发布构件预演 job（验证 POM/常规 jar/sources/javadoc 生成且不生成 `-all.jar`）。
 
 ## 验证
 
@@ -326,9 +328,10 @@ docs/ARCHITECTURE.md                         中文架构与设计记录
 - `mvn clean verify`：**42 个测试全部通过**。30 个解码/API 测试（20 个真实夹具解码对照、WAV 逐采样、无损格式位级一致、别名、M4A 拒绝、损坏输入、路径/流、不可变、并发、关闭等）与 12 个编码测试（WAV/AIFF/CAF/FLAC/WavPack 16/24-bit 往返误差、WavPack hybrid、QOA、GSM、Ogg Vorbis、Opus、WebM/OpusHead、`AudioData` 直转 FLAC、别名、缺失编码器拒绝、无效 PCM/选项、标签/markers/regions、不可变、并发编码、关闭后拒绝）。
 - 编码往返经独立解码 bundle 验证采样率、声道、帧数、PCM 误差与容器魔数/OpusHead；测试还检查超范围 builder 参数与上游 GSM/FLAC 限制的错误映射。
 - 基准完整运行：解码 16 种格式各 2 秒 + 15 秒混合（11,570 次、0 错误），解码并发 1/2/4/8 引擎各 3 轮 + 共享单引擎；编码 10 种格式各 2 秒 + 15 秒混合（3,396 次、0 错误），编码并发各 3 轮 + 共享单引擎；250 ms 采样主机/JVM CPU、负载与堆。
-- 通用 jar（`examples/Smoke.java`）在 macOS arm64、macOS x86_64（Rosetta）、Linux arm64 与 Linux x86_64（Docker）上实际多格式解码；JDK 11（Corretto 11.0.28）与 JDK 17（Tencent Kona）运行通过。
+- 通用 jar（`examples/Smoke.java`）在 macOS arm64、macOS x86_64（Rosetta）、Linux arm64 与 Linux x86_64（Docker）上实际解码并完成 FLAC 编码往返；JDK 11（Corretto 11.0.28）与 JDK 17（Tencent Kona）运行通过。
 - 外部 Maven 消费者仅声明 `io.github.maxid:jaudio:4.5.0` 即可编译运行并自动解析五个平台原生依赖。
 - 可选 full bundle 实测：解码侧 12 个额外/回归夹具（M4A/AAC/ALAC/AC-3/DTS/APE/WMA/E-AC-3/MP4/WebM/AVI/WAV）成功；编码侧额外验证 MP3、AAC/HE-AAC、M4A(AAC/ALAC/FLAC)、MP4(Opus) 等均可生成输出。测试后已恢复默认 core bundle 并重跑构建。
+- Maven Central 发布预演：`mvn -P nexus-central-release -Dgpg.skip=true clean verify` 通过 42 个测试并生成 `jaudio-4.5.0.jar`、`-sources.jar`、`-javadoc.jar`，`maven-shade-plugin` 在 profile 中跳过（无 `-all.jar`）。Javadoc 链接错误已修复；真实 GPG 签名（口令由维护者输入）、`mvn deploy` 与 Central Portal 上线确认须由人执行，步骤见 [docs/releasing.md](docs/releasing.md)。
 - 站点：`npm ci`（Node 22/npm 10）与 `npm run build`（Node 22 与 Node 24）成功；Chromium 桌面/移动端截图、中英文首页/指南/性能页面检查零控制台错误与失败请求；生产 HTML 内部引用与本地文档链接校验通过。
 - GitHub Actions：main 的测试矩阵（**五个平台含 Windows x64、macOS arm64/x64、Linux arm64/x64**）与 site、bundle、版本检查，以及 tag `v4.5.0` 的 CI 和 Pages 构建部署均由本次提交触发并验证（最终状态以仓库 Actions 与线上站点为准）。
 

@@ -62,6 +62,30 @@ jobs:
       - name: Ensure checked-in decode and encode bundles are up to date
         run: git diff --exit-code -- src/main/resources/io/github/maxid/jaudio/
 
+  central-release-preview:
+    name: Maven Central release artifacts preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build release jars and Javadoc without signing or deploying
+        run: mvn -B clean package -P nexus-central-release -Dgpg.skip=true
+      - name: Verify the Central release artifact set excludes the shaded all jar
+        run: |
+          VERSION=$(sed -n 's:.*<version>\([^<]*\)</version>.*:\1:p' pom.xml | head -n 1)
+          test -f "target/jaudio-${VERSION}.jar"
+          test -f "target/jaudio-${VERSION}-sources.jar"
+          test -f "target/jaudio-${VERSION}-javadoc.jar"
+          test ! -e "target/jaudio-${VERSION}-all.jar"
+          jar tf "target/jaudio-${VERSION}-sources.jar" | grep -q 'io/github/maxid/jaudio/JaudioEngine.java'
+          jar tf "target/jaudio-${VERSION}-javadoc.jar" | grep -q 'index.html'
+          unzip -p "target/jaudio-${VERSION}.jar" META-INF/THIRD_PARTY_NOTICES.md | grep -q '@audio/encode'
+          unzip -l "target/jaudio-${VERSION}.jar" | grep -q 'META-INF/licenses/third-party-encode/'
+
   site:
     name: VitePress bilingual site
     runs-on: ubuntu-latest
