@@ -1,0 +1,6 @@
+name: audio-type
+version: 2.8.0
+license: MIT
+author: Hemanth.HM hemanth.hm@gmail.com
+repository: audiojs/audio-type
+note: metadata copied from the package published on npm; see the adjacent license files, if present.

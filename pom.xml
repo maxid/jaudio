@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>io.github.maxid</groupId>
+  <artifactId>jaudio</artifactId>
+  <!-- Version policy: keep this equal to the wrapped @audio/decode version. -->
+  <version>4.4.0</version>
+  <packaging>jar</packaging>
+
+  <name>jaudio</name>
+  <description>Decode audio to PCM samples in Java, powered by @audio/decode running in an embedded V8 isolate.</description>
+  <url>https://github.com/maxid/jaudio</url>
+  <inceptionYear>2026</inceptionYear>
+
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+      <comments>Applies to jaudio's own code. Bundled third-party codecs and V8 have their own licenses; see THIRD_PARTY_NOTICES.md.</comments>
+    </license>
+  </licenses>
+
+  <developers>
+    <developer>
+      <id>maxid</id>
+      <name>maxid</name>
+      <url>https://github.com/maxid</url>
+    </developer>
+  </developers>
+
+  <scm>
+    <connection>scm:git:git://github.com/maxid/jaudio.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/maxid/jaudio.git</developerConnection>
+    <url>https://github.com/maxid/jaudio</url>
+    <tag>v${project.version}</tag>
+  </scm>
+
+  <issueManagement>
+    <system>GitHub</system>
+    <url>https://github.com/maxid/jaudio/issues</url>
+  </issueManagement>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    <maven.compiler.release>11</maven.compiler.release>
+    <javet.version>6.0.5</javet.version>
+    <junit.version>5.11.4</junit.version>
+  </properties>
+
+  <dependencies>
+    <!-- Dependencies are Apache-2.0. The platform jars contain the V8 native library. -->
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet</artifactId>
+      <version>${javet.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet-v8-macos-arm64</artifactId>
+      <version>${javet.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet-v8-macos-x86_64</artifactId>
+      <version>${javet.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet-v8-linux-x86_64</artifactId>
+      <version>${javet.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet-v8-linux-arm64</artifactId>
+      <version>${javet.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.caoccao.javet</groupId>
+      <artifactId>javet-v8-windows-x86_64</artifactId>
+      <version>${javet.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- Keep the project and third-party license material inside every jar. -->
+      <resource>
+        <directory>${project.basedir}</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>LICENSE</include>
+          <include>THIRD_PARTY_NOTICES.md</include>
+          <include>licenses/**</include>
+        </includes>
+      </resource>
+    </resources>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+        <configuration>
+          <release>${maven.compiler.release}</release>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+        <configuration>
+          <useModulePath>false</useModulePath>
+          <trimStackTrace>false</trimStackTrace>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <archive>
+            <manifestEntries>
+              <Automatic-Module-Name>io.github.maxid.jaudio</Automatic-Module-Name>
+              <Implementation-Title>jaudio</Implementation-Title>
+              <Implementation-Version>${project.version}</Implementation-Version>
+            </manifestEntries>
+          </archive>
+        </configuration>
+      </plugin>
+      <!--
+        The regular jar is for Maven/Gradle consumers and resolves Javet transitively.
+        The shaded "-all" jar is a single-file universal artifact for plain classpaths.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals>
+              <goal>shade</goal>
+            </goals>
+            <configuration>
+              <shadedArtifactAttached>true</shadedArtifactAttached>
+              <shadedClassifierName>all</shadedClassifierName>
+              <createDependencyReducedPom>false</createDependencyReducedPom>
+              <filters>
+                <filter>
+                  <artifact>*:*</artifact>
+                  <excludes>
+                    <exclude>META-INF/*.SF</exclude>
+                    <exclude>META-INF/*.DSA</exclude>
+                    <exclude>META-INF/*.RSA</exclude>
+                    <exclude>module-info.class</exclude>
+                  </excludes>
+                </filter>
+              </filters>
+              <transformers>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>META-INF/LICENSE</resource>
+                </transformer>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>META-INF/LICENSE.v8</resource>
+                </transformer>
+                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                  <resource>META-INF/LICENSE.node</resource>
+                </transformer>
+              </transformers>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

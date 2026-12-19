@@ -1,0 +1,5 @@
+name: @audio/decode-mod
+version: 1.0.0
+license: BSD-3-Clause
+repository: git+https://github.com/audiojs/decode.git
+note: metadata copied from the upstream workspace at the pinned commit; license texts are in adjacent files.

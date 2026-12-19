@@ -1,0 +1,5 @@
+name: @audio/decode-gsm
+version: 0.1.0
+license: MIT
+repository: git+https://github.com/audiojs/decode.git
+note: metadata copied from the upstream workspace at the pinned commit; license texts are in adjacent files.

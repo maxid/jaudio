@@ -1,0 +1,9 @@
+target/
+.build/
+.idea/
+*.iml
+.DS_Store
+site/node_modules/
+site/.vitepress/dist/
+site/.vitepress/cache/
+benchmarks/target/

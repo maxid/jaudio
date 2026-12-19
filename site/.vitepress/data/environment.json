@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-12-19T07:55:34Z",
+  "jaudioVersion": "4.4.0",
+  "osName": "Mac OS X",
+  "osVersion": "27.2.1",
+  "osArch": "aarch64",
+  "cpuModel": "Apple M1 Max",
+  "logicalProcessors": 10,
+  "physicalMemoryBytes": 68719476736,
+  "freePhysicalMemoryAtStartBytes": 1975910400,
+  "javaVersion": "17.0.17",
+  "javaVendor": "Tencent",
+  "javaVm": "OpenJDK 64-Bit Server VM",
+  "jvmMaxHeapBytes": 17179869184,
+  "javetVersion": "6.0.5",
+  "v8Version": "15.9.128.65",
+  "upstreamPackage": "@audio/decode",
+  "upstreamVersion": "4.4.0",
+  "upstreamCommit": "58c36d894fb2f59e0d943d61f1b584d2777db7a2",
+  "loadAveragesBefore": [
+    15.93,
+    11.98,
+    10.62
+  ],
+  "benchmarkConfig": {
+    "stressFormatDurationMs": 2000,
+    "stressMixedDurationMs": 15000,
+    "concurrencyRounds": 3,
+    "concurrencyTargetMs": 1200,
+    "samplerIntervalMs": 250
+  }
+}

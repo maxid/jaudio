@@ -1,0 +1,6 @@
+name: qoa-format
+version: 1.0.1
+license: MIT
+author: Matt DesLauriers dave.des@gmail.com
+repository: git://github.com/mattdesl/qoa-format.git
+note: metadata copied from the package published on npm; see the adjacent license files, if present.

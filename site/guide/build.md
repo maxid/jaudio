@@ -1,0 +1,148 @@
+---
+title: 构建与发布
+description: 从源码构建 jaudio、重新生成上游 JS/WASM bundle、运行基准测试并部署 VitePress 双语文档站点。
+---
+
+# 构建与发布
+
+## 工具链
+
+- **JDK 11+** 与 Maven 3.8+：构建和测试 Java 库。
+- **Node.js 20+**：构建 VitePress 站点；Node.js 18+ 可运行 bundle 构建脚本。
+- **Git**：bundle 构建脚本按固定提交获取上游；站点更新时间读取 Git 元数据。
+- **GPG / Maven Central 凭据**：只有实际部署到 Central 时才需要。
+
+仓库已经签入生成好的 `jaudio-bundle.js`，只构建 Java 库不需要 Node.js。
+
+## 构建 Java 库
+
+```bash
+mvn clean verify
+```
+
+该命令执行 30 个集成测试并生成：
+
+- `target/jaudio-4.4.0.jar`：普通 Maven 库 jar，约 1.1 MB；
+- `target/jaudio-4.4.0-all.jar`：附带 classifier `all` 的通用 jar，约 79 MB，内含五个平台的 V8 原生库、上游 JS/WASM 与许可证材料。
+
+本地 Maven 仓库坐标：
+
+```xml
+<dependency>
+  <groupId>io.github.maxid</groupId>
+  <artifactId>jaudio</artifactId>
+  <version>4.4.0</version>
+</dependency>
+```
+
+可执行 `mvn install` 安装到本地仓库，或 `mvn deploy` 在配置签名与 Central Portal 凭据后发布。
+
+## 版本策略
+
+jaudio 的版本号跟随所封装的上游 `@audio/decode`：当前两者均为 **4.4.0**。
+以下三处必须同步，CI 会运行 `node scripts/check-version.mjs` 校验：
+
+1. `pom.xml` 的项目 `<version>`；
+2. `scripts/build-js.mjs` 的 `UPSTREAM_VERSION`；
+3. `scripts/js/bridge-entry.js` 暴露的桥接 `version`。
+
+升级上游时还需同步 `site/package.json`、README 与文档中的产物名，并重新运行全量测试与基准测试。
+
+## 重新生成上游 bundle
+
+```bash
+node scripts/build-js.mjs
+```
+
+脚本会：
+
+1. 获取固定提交 `audiojs/decode@58c36d894fb2f59e0d943d61f1b584d2777db7a2`；
+2. 按上游 `package-lock.json` 执行 `npm ci`；
+3. 只保留 core 白名单的格式注册，打成单个 IIFE；
+4. 写入 `src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js` 并记录 SHA-256。
+
+完整 bundle（含 GPL/LGPL 解码器）必须显式指定 `--out`：
+
+```bash
+node scripts/build-js.mjs --full --out src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js
+```
+
+## 运行压力与并发基准
+
+基准程序位于 `benchmarks/`，不依赖第三方库，使用 JDK 17 的管理 API 采样 CPU、负载与堆：
+
+```bash
+mvn -DskipTests package
+benchmarks/run-benchmarks.sh
+node benchmarks/sync-site-data.mjs
+```
+
+结果写入 `benchmarks/results/`：
+
+- `environment.json`：CPU、内存、系统、JDK、V8、Javet 与上游版本；
+- `stress-results.json`：逐格式持续压力、15 秒混合负载、延迟分位、JVM 堆与采样；
+- `concurrency-results.json`：1/2/4/8 个独立引擎的吞吐、加速比、效率、延迟、共享单引擎验证与 CPU 采样。
+
+可通过 `--format-ms`、`--mixed-ms`、`--rounds`、`--target-ms` 调整时长。站点组件直接导入同步后的 JSON，因此重新运行基准并同步即可刷新性能页面。当前页面展示的是 `benchmarks/results/` 中签入的实测快照，不伪称实时监控。
+
+## 构建双语文档站点
+
+站点使用 VitePress 1.6.4，源码位于 `site/`：
+
+```bash
+cd site
+npm ci
+npm run build      # 输出 site/.vitepress/dist
+npm run preview    # 本地预览构建结果
+```
+
+开发模式：
+
+```bash
+cd site
+npm run dev        # http://localhost:5173/jaudio/
+```
+
+站点内容结构：
+
+```text
+site/index.md                         中文首页
+site/en/index.md                      英文首页
+site/guide/*.md                       中文指南
+site/en/guide/*.md                    英文指南
+site/performance/*.md                 中文压力/并发/系统负载页面
+site/en/performance/*.md              英文性能页面
+site/architecture.md                  中文架构
+site/en/architecture.md               英文架构
+site/.vitepress/theme/components/     读取实测 JSON 的 Vue 图表与表格组件
+```
+
+## GitHub Pages 自动部署
+
+仓库已包含 [.github/workflows/pages.yml](https://github.com/maxid/jaudio/blob/main/.github/workflows/pages.yml)：
+
+1. 推送到 `main` 或手动 `workflow_dispatch` 触发；
+2. 使用 Node.js 22 执行 `npm ci && npm run build`；
+3. 上传 `site/.vitepress/dist` 为 Pages artifact；
+4. 由 `actions/deploy-pages` 部署到 `https://maxid.github.io/jaudio/`。
+
+`site/.vitepress/config.mjs` 将 `base` 固定为 `/jaudio/`，匹配项目站点路径。首次使用需要在 GitHub 仓库
+**Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**（工作流也尝试通过 `configure-pages` 自动启用）。
+
+推送到 `main` 后，Pages URL 可在 Actions 的 `deploy` job 输出或仓库 Pages 设置中查看。站点为纯静态资源，不需要额外服务器。
+
+## 发布到 Maven Central 的准备清单
+
+当前 `pom.xml` 已配置：
+
+- 命名空间 `io.github.maxid`（对应 GitHub 账号 `maxid`）；
+- 项目 URL、开发者、SCM、issueManagement 与许可证元数据；
+- 主 jar、`all` classifier、测试与版本检查。
+
+正式首次发布前仍需完成：
+
+1. 在 [Central Portal](https://central.sonatype.com/) 用 GitHub 账号 `maxid` 登录并确认 `io.github.maxid` 命名空间为 Verified；
+2. 在 `release` profile 中加入 `maven-source-plugin`、`maven-javadoc-plugin`、`maven-gpg-plugin` 与 `central-publishing-maven-plugin`，决定是否将约 79 MB 的 `all` classifier 一并发布（更推荐仅在 GitHub Releases 提供）；
+3. 创建 GPG 密钥并发布公钥，在 CI Secrets 或 `~/.m2/settings.xml` 中提供 Central User Token 与签名口令；
+4. 核对第三方许可证与 LGPL 合规，确认版本标签 `v4.4.0` 与 SCM 信息一致；
+5. 先以手动发布模式上传并由 Portal 校验，再确认发布；Central 上已发布的 GAV 不可修改。

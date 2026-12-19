@@ -1,0 +1,6 @@
+name: codec-parser
+version: 2.5.0
+license: LGPL-3.0-or-later
+author: Ethan Halsall ethanhalsall@pm.me
+repository: git+https://github.com/eshaz/codec-parser.git
+note: metadata copied from the package published on npm; see the adjacent license files, if present.

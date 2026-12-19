@@ -1,0 +1,6 @@
+name: simple-yenc
+version: 1.0.4
+license: MIT
+author: Ethan Halsall
+repository: git+https://github.com/eshaz/simple-yenc.git
+note: metadata copied from the package published on npm; see the adjacent license files, if present.

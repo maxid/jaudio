@@ -1,0 +1,6 @@
+name: @wasm-audio-decoders/ogg-vorbis
+version: 0.1.20
+license: MIT
+author: Ethan Halsall ethanhalsall@pm.me
+repository: git+https://github.com/eshaz/wasm-audio-decoders.git
+note: metadata copied from the package published on npm; see the adjacent license files, if present.

@@ -1,0 +1,482 @@
+{
+  "generatedAt": "2026-12-19T07:56:22Z",
+  "fixture": "tone.flac",
+  "decodedFormat": "flac",
+  "loadAveragesBefore": [
+    12.93,
+    11.71,
+    10.59
+  ],
+  "calibration": {
+    "singleDecodeMeanMs": 1.1697,
+    "perThreadIterations": 1026,
+    "targetPerThreadMs": 1200,
+    "rounds": 3,
+    "availableProcessors": 10
+  },
+  "configs": [
+    {
+      "threads": 1,
+      "perThreadIterations": 1026,
+      "totalDecodesPerRound": 1026,
+      "rounds": [
+        {
+          "iterations": 1026,
+          "errors": 0,
+          "wallMs": 690.2,
+          "meanLatencyMs": 0.6335,
+          "p50LatencyMs": 0.5349,
+          "p95LatencyMs": 1.0299,
+          "p99LatencyMs": 2.4288,
+          "maxLatencyMs": 4.4899,
+          "threads": 1,
+          "decodesPerSecond": 1486.59,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 25.5,
+            "maxSystemCpuPercent": 51.0,
+            "avgProcessCpuPercent": 11.7,
+            "maxProcessCpuPercent": 12.7,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 18027028,
+            "maxHeapUsedBytes": 26359096
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.71,
+            10.59
+          ]
+        },
+        {
+          "iterations": 1026,
+          "errors": 0,
+          "wallMs": 660.4,
+          "meanLatencyMs": 0.6061,
+          "p50LatencyMs": 0.5491,
+          "p95LatencyMs": 0.7885,
+          "p99LatencyMs": 1.9788,
+          "maxLatencyMs": 3.9626,
+          "threads": 1,
+          "decodesPerSecond": 1553.6,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 44.8,
+            "maxSystemCpuPercent": 47.7,
+            "avgProcessCpuPercent": 11.7,
+            "maxProcessCpuPercent": 12.8,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 18059768,
+            "maxHeapUsedBytes": 26419448
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.71,
+            10.59
+          ]
+        },
+        {
+          "iterations": 1026,
+          "errors": 0,
+          "wallMs": 677.9,
+          "meanLatencyMs": 0.6227,
+          "p50LatencyMs": 0.5267,
+          "p95LatencyMs": 0.7975,
+          "p99LatencyMs": 2.408,
+          "maxLatencyMs": 24.0585,
+          "threads": 1,
+          "decodesPerSecond": 1513.53,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 51.4,
+            "maxSystemCpuPercent": 58.5,
+            "avgProcessCpuPercent": 11.1,
+            "maxProcessCpuPercent": 12.8,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 18102784,
+            "maxHeapUsedBytes": 18102784
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.71,
+            10.59
+          ]
+        }
+      ],
+      "medianDecodesPerSecond": 1513.53,
+      "minDecodesPerSecond": 1486.59,
+      "maxDecodesPerSecond": 1553.6,
+      "medianWallMs": 677.9,
+      "medianP50LatencyMs": 0.5349,
+      "medianP95LatencyMs": 0.7975,
+      "medianP99LatencyMs": 2.408,
+      "errors": 0,
+      "avgSystemCpuPercent": 40.6,
+      "maxSystemCpuPercent": 58.5,
+      "avgProcessCpuPercent": 11.5,
+      "maxProcessCpuPercent": 12.8,
+      "avgLoad1mDuring": 12.93,
+      "baselineDecodesPerSecond": 1513.53,
+      "speedup": 1.0,
+      "efficiencyPercent": 100.0
+    },
+    {
+      "threads": 2,
+      "perThreadIterations": 1026,
+      "totalDecodesPerRound": 2052,
+      "rounds": [
+        {
+          "iterations": 2052,
+          "errors": 0,
+          "wallMs": 700.5,
+          "meanLatencyMs": 0.6319,
+          "p50LatencyMs": 0.5425,
+          "p95LatencyMs": 0.9272,
+          "p99LatencyMs": 2.3338,
+          "maxLatencyMs": 4.8195,
+          "threads": 2,
+          "decodesPerSecond": 2929.3,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 70.0,
+            "maxSystemCpuPercent": 76.9,
+            "avgProcessCpuPercent": 21.6,
+            "maxProcessCpuPercent": 23.2,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 139738576,
+            "maxHeapUsedBytes": 227818960
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.71,
+            10.59
+          ]
+        },
+        {
+          "iterations": 2052,
+          "errors": 0,
+          "wallMs": 652.9,
+          "meanLatencyMs": 0.5966,
+          "p50LatencyMs": 0.5276,
+          "p95LatencyMs": 0.7984,
+          "p99LatencyMs": 1.8913,
+          "maxLatencyMs": 4.5705,
+          "threads": 2,
+          "decodesPerSecond": 3142.78,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 64.6,
+            "maxSystemCpuPercent": 66.9,
+            "avgProcessCpuPercent": 22.1,
+            "maxProcessCpuPercent": 23.4,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 169152192,
+            "maxHeapUsedBytes": 236261056
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.73,
+            10.6
+          ]
+        },
+        {
+          "iterations": 2052,
+          "errors": 0,
+          "wallMs": 669.1,
+          "meanLatencyMs": 0.6075,
+          "p50LatencyMs": 0.5303,
+          "p95LatencyMs": 0.842,
+          "p99LatencyMs": 2.3017,
+          "maxLatencyMs": 4.4067,
+          "threads": 2,
+          "decodesPerSecond": 3066.68,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 74.6,
+            "maxSystemCpuPercent": 85.2,
+            "avgProcessCpuPercent": 22.0,
+            "maxProcessCpuPercent": 23.4,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 177488704,
+            "maxHeapUsedBytes": 269763392
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.73,
+            10.6
+          ]
+        }
+      ],
+      "medianDecodesPerSecond": 3066.68,
+      "minDecodesPerSecond": 2929.3,
+      "maxDecodesPerSecond": 3142.78,
+      "medianWallMs": 669.1,
+      "medianP50LatencyMs": 0.5303,
+      "medianP95LatencyMs": 0.842,
+      "medianP99LatencyMs": 2.3017,
+      "errors": 0,
+      "avgSystemCpuPercent": 69.7,
+      "maxSystemCpuPercent": 85.2,
+      "avgProcessCpuPercent": 21.9,
+      "maxProcessCpuPercent": 23.4,
+      "avgLoad1mDuring": 12.93,
+      "baselineDecodesPerSecond": 1513.53,
+      "speedup": 2.03,
+      "efficiencyPercent": 101.5
+    },
+    {
+      "threads": 4,
+      "perThreadIterations": 1026,
+      "totalDecodesPerRound": 4104,
+      "rounds": [
+        {
+          "iterations": 4104,
+          "errors": 0,
+          "wallMs": 697.3,
+          "meanLatencyMs": 0.63,
+          "p50LatencyMs": 0.5403,
+          "p95LatencyMs": 0.9401,
+          "p99LatencyMs": 2.3121,
+          "maxLatencyMs": 6.1012,
+          "threads": 4,
+          "decodesPerSecond": 5885.97,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 80.3,
+            "maxSystemCpuPercent": 83.7,
+            "avgProcessCpuPercent": 43.0,
+            "maxProcessCpuPercent": 44.3,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 139813104,
+            "maxHeapUsedBytes": 152338400
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.73,
+            10.6
+          ]
+        },
+        {
+          "iterations": 4104,
+          "errors": 0,
+          "wallMs": 707.0,
+          "meanLatencyMs": 0.6451,
+          "p50LatencyMs": 0.5498,
+          "p95LatencyMs": 0.9593,
+          "p99LatencyMs": 2.3799,
+          "maxLatencyMs": 6.5134,
+          "threads": 4,
+          "decodesPerSecond": 5805.03,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 81.7,
+            "maxSystemCpuPercent": 85.0,
+            "avgProcessCpuPercent": 42.1,
+            "maxProcessCpuPercent": 43.9,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 139873864,
+            "maxHeapUsedBytes": 152461680
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.73,
+            10.6
+          ]
+        },
+        {
+          "iterations": 4104,
+          "errors": 0,
+          "wallMs": 707.0,
+          "meanLatencyMs": 0.6466,
+          "p50LatencyMs": 0.5455,
+          "p95LatencyMs": 1.0141,
+          "p99LatencyMs": 2.3446,
+          "maxLatencyMs": 6.3485,
+          "threads": 4,
+          "decodesPerSecond": 5804.71,
+          "system": {
+            "samples": 2,
+            "avgSystemCpuPercent": 42.1,
+            "maxSystemCpuPercent": 84.2,
+            "avgProcessCpuPercent": 42.0,
+            "maxProcessCpuPercent": 44.1,
+            "avgLoad1m": 12.93,
+            "maxLoad1m": 12.93,
+            "avgHeapUsedBytes": 165011416,
+            "maxHeapUsedBytes": 169119488
+          },
+          "loadAveragesAfter": [
+            12.93,
+            11.73,
+            10.6
+          ]
+        }
+      ],
+      "medianDecodesPerSecond": 5805.03,
+      "minDecodesPerSecond": 5804.71,
+      "maxDecodesPerSecond": 5885.97,
+      "medianWallMs": 707.0,
+      "medianP50LatencyMs": 0.5455,
+      "medianP95LatencyMs": 0.9593,
+      "medianP99LatencyMs": 2.3446,
+      "errors": 0,
+      "avgSystemCpuPercent": 68.0,
+      "maxSystemCpuPercent": 85.0,
+      "avgProcessCpuPercent": 42.4,
+      "maxProcessCpuPercent": 44.3,
+      "avgLoad1mDuring": 12.93,
+      "baselineDecodesPerSecond": 1513.53,
+      "speedup": 3.84,
+      "efficiencyPercent": 96.0
+    },
+    {
+      "threads": 8,
+      "perThreadIterations": 1026,
+      "totalDecodesPerRound": 8208,
+      "rounds": [
+        {
+          "iterations": 8208,
+          "errors": 0,
+          "wallMs": 1082.6,
+          "meanLatencyMs": 0.9398,
+          "p50LatencyMs": 0.5869,
+          "p95LatencyMs": 2.5506,
+          "p99LatencyMs": 6.0961,
+          "maxLatencyMs": 16.795,
+          "threads": 8,
+          "decodesPerSecond": 7582.01,
+          "system": {
+            "samples": 4,
+            "avgSystemCpuPercent": 99.9,
+            "maxSystemCpuPercent": 100.0,
+            "avgProcessCpuPercent": 59.0,
+            "maxProcessCpuPercent": 62.4,
+            "avgLoad1m": 16.78,
+            "maxLoad1m": 16.78,
+            "avgHeapUsedBytes": 217658178,
+            "maxHeapUsedBytes": 320256928
+          },
+          "loadAveragesAfter": [
+            16.78,
+            12.54,
+            10.9
+          ]
+        },
+        {
+          "iterations": 8208,
+          "errors": 0,
+          "wallMs": 1006.7,
+          "meanLatencyMs": 0.9072,
+          "p50LatencyMs": 0.5702,
+          "p95LatencyMs": 2.3225,
+          "p99LatencyMs": 5.7112,
+          "maxLatencyMs": 16.1162,
+          "threads": 8,
+          "decodesPerSecond": 8153.13,
+          "system": {
+            "samples": 4,
+            "avgSystemCpuPercent": 99.8,
+            "maxSystemCpuPercent": 100.0,
+            "avgProcessCpuPercent": 59.5,
+            "maxProcessCpuPercent": 60.7,
+            "avgLoad1m": 16.78,
+            "maxLoad1m": 16.78,
+            "avgHeapUsedBytes": 108544294,
+            "maxHeapUsedBytes": 186339128
+          },
+          "loadAveragesAfter": [
+            16.78,
+            12.54,
+            10.9
+          ]
+        },
+        {
+          "iterations": 8208,
+          "errors": 0,
+          "wallMs": 1003.7,
+          "meanLatencyMs": 0.8843,
+          "p50LatencyMs": 0.5735,
+          "p95LatencyMs": 2.3545,
+          "p99LatencyMs": 5.5872,
+          "maxLatencyMs": 19.3548,
+          "threads": 8,
+          "decodesPerSecond": 8178.01,
+          "system": {
+            "samples": 4,
+            "avgSystemCpuPercent": 98.7,
+            "maxSystemCpuPercent": 100.0,
+            "avgProcessCpuPercent": 61.2,
+            "maxProcessCpuPercent": 66.5,
+            "avgLoad1m": 16.78,
+            "maxLoad1m": 16.78,
+            "avgHeapUsedBytes": 152542266,
+            "maxHeapUsedBytes": 219663640
+          },
+          "loadAveragesAfter": [
+            16.78,
+            12.54,
+            10.9
+          ]
+        }
+      ],
+      "medianDecodesPerSecond": 8153.13,
+      "minDecodesPerSecond": 7582.01,
+      "maxDecodesPerSecond": 8178.01,
+      "medianWallMs": 1006.7,
+      "medianP50LatencyMs": 0.5735,
+      "medianP95LatencyMs": 2.3545,
+      "medianP99LatencyMs": 5.7112,
+      "errors": 0,
+      "avgSystemCpuPercent": 99.5,
+      "maxSystemCpuPercent": 100.0,
+      "avgProcessCpuPercent": 59.9,
+      "maxProcessCpuPercent": 66.5,
+      "avgLoad1mDuring": 16.78,
+      "baselineDecodesPerSecond": 1513.53,
+      "speedup": 5.39,
+      "efficiencyPercent": 67.4
+    }
+  ],
+  "sharedEngine": {
+    "iterations": 2048,
+    "errors": 0,
+    "wallMs": 1460.5,
+    "meanLatencyMs": 5.163,
+    "p50LatencyMs": 4.6509,
+    "p95LatencyMs": 11.0755,
+    "p99LatencyMs": 14.1557,
+    "maxLatencyMs": 46.6747,
+    "threads": 8,
+    "totalDecodes": 2048,
+    "decodesPerSecond": 1402.3,
+    "system": {
+      "samples": 5,
+      "avgSystemCpuPercent": 25.3,
+      "maxSystemCpuPercent": 66.3,
+      "avgProcessCpuPercent": 10.9,
+      "maxProcessCpuPercent": 12.6,
+      "avgLoad1m": 16.88,
+      "maxLoad1m": 17.04,
+      "avgHeapUsedBytes": 209388587,
+      "maxHeapUsedBytes": 320326936
+    },
+    "loadAveragesAfter": [
+      17.04,
+      12.67,
+      10.95
+    ],
+    "perThreadIterations": 256
+  },
+  "loadAveragesAfter": [
+    17.04,
+    12.67,
+    10.95
+  ]
+}
