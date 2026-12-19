@@ -4,6 +4,8 @@ import com.caoccao.javet.interop.V8Host;
 import com.caoccao.javet.interop.V8Runtime;
 import com.sun.management.OperatingSystemMXBean;
 import io.github.maxid.jaudio.AudioData;
+import io.github.maxid.jaudio.EncodeOptions;
+import io.github.maxid.jaudio.EncodedAudio;
 import io.github.maxid.jaudio.Jaudio;
 import io.github.maxid.jaudio.JaudioEngine;
 
@@ -118,6 +120,14 @@ public final class JaudioBenchmarks {
             Map<String, Object> concurrency = bench.runConcurrency();
             writeJson(output.resolve("concurrency-results.json"), concurrency);
         }
+        if (mode.equals("all") || mode.equals("encode-stress") || mode.equals("encode")) {
+            Map<String, Object> encodeStress = bench.runEncodeStress();
+            writeJson(output.resolve("encode-stress-results.json"), encodeStress);
+        }
+        if (mode.equals("all") || mode.equals("encode-concurrency") || mode.equals("encode")) {
+            Map<String, Object> encodeConcurrency = bench.runEncodeConcurrency();
+            writeJson(output.resolve("encode-concurrency-results.json"), encodeConcurrency);
+        }
     }
 
     // ------------------------------------------------------------------------------------
@@ -147,6 +157,10 @@ public final class JaudioBenchmarks {
         env.put("upstreamPackage", "@audio/decode");
         env.put("upstreamVersion", "4.4.0");
         env.put("upstreamCommit", "58c36d894fb2f59e0d943d61f1b584d2777db7a2");
+        env.put("encodeUpstream", mapOf(
+                "package", "@audio/encode",
+                "version", "1.13.0",
+                "commit", "ec691796d760d1f5481d0a7499ff42b75c3e7fc0"));
         env.put("loadAveragesBefore", loadAverages());
         env.put("benchmarkConfig", mapOf(
                 "stressFormatDurationMs", formatMs,
@@ -161,7 +175,7 @@ public final class JaudioBenchmarks {
     private static String implementationVersion() {
         Package pkg = Jaudio.class.getPackage();
         String version = pkg == null ? null : pkg.getImplementationVersion();
-        return version == null ? "4.4.0" : version;
+        return version == null ? "4.5.0" : version;
     }
 
     private static String cpuModel() {
@@ -608,6 +622,529 @@ public final class JaudioBenchmarks {
             pool.shutdownNow();
             pool.awaitTermination(10, TimeUnit.SECONDS);
             engine.close();
+        }
+    }
+
+    // ------------------------------------------------------------------------------------
+    // Encode stress + concurrency
+
+    private Map<String, Object> runEncodeStress() throws Exception {
+        System.out.println("[encode-stress] preparing PCM inputs and warming up...");
+        List<EncodeWorkload> workloads;
+        try (JaudioEngine setup = new JaudioEngine()) {
+            workloads = prepareEncodeWorkloads(setup);
+        }
+        List<Double> loadBefore = loadAverages();
+        long heapStart = usedHeapBytes();
+        long rssStart = rssBytes();
+        boolean rssAvailable = rssStart > 0;
+        long committedStart = operatingSystem().getCommittedVirtualMemorySize();
+        long freePhysicalStart = operatingSystem().getFreePhysicalMemorySize();
+        Map<String, Object> result = map();
+        result.put("generatedAt", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString());
+        result.put("config", mapOf(
+                "formatDurationMs", formatMs,
+                "mixedDurationMs", mixedMs,
+                "warmupEncodesPerFormat", 3,
+                "samplerIntervalMs", 250
+        ));
+        result.put("loadAveragesBefore", loadBefore);
+
+        SystemSampler sampler = new SystemSampler(250, rssAvailable);
+        sampler.start();
+        List<Map<String, Object>> formatResults = new ArrayList<>();
+        try (JaudioEngine engine = new JaudioEngine()) {
+            for (EncodeWorkload workload : workloads) {
+                for (int w = 0; w < 3; w++) {
+                    encodeAndCheck(engine, workload);
+                }
+            }
+            for (EncodeWorkload workload : workloads) {
+                Map<String, Object> measured = measureEncodeFormat(engine, workload);
+                formatResults.add(measured);
+                System.out.printf(Locale.ROOT,
+                        "[encode-stress] %-6s %7.1f encodes/s  p50 %.3f ms  p99 %.3f ms  %.1fx realtime  %d bytes%n",
+                        workload.format, measured.get("encodesPerSecond"), measured.get("p50LatencyMs"),
+                        measured.get("p99LatencyMs"), measured.get("audioSecondsPerSecond"),
+                        measured.get("outputBytes"));
+            }
+            Map<String, Object> mixed = measureEncodeMixed(engine, workloads);
+            result.put("mixed", mixed);
+            System.out.printf(Locale.ROOT, "[encode-stress] mixed  %7.1f encodes/s  %d encodes  %d errors%n",
+                    mixed.get("encodesPerSecond"), mixed.get("encodes"), mixed.get("errors"));
+        }
+        sampler.stop();
+        long heapEnd = usedHeapBytes();
+        long rssEnd = rssBytes();
+        long committedEnd = operatingSystem().getCommittedVirtualMemorySize();
+        long freePhysicalEnd = operatingSystem().getFreePhysicalMemorySize();
+        result.put("encodeFormats", formatResults);
+        result.put("system", sampler.summary());
+        result.put("loadAveragesAfter", loadAverages());
+        Map<String, Object> memory = mapOf(
+                "heapUsedStartBytes", heapStart,
+                "heapUsedEndBytes", heapEnd,
+                "heapUsedAfterGcBytes", heapAfterGcBytes(),
+                "processCommittedVirtualMemoryStartBytes", committedStart,
+                "processCommittedVirtualMemoryEndBytes", committedEnd,
+                "systemFreePhysicalMemoryStartBytes", freePhysicalStart,
+                "systemFreePhysicalMemoryEndBytes", freePhysicalEnd
+        );
+        if (rssAvailable) {
+            memory.put("rssStartBytes", rssStart);
+            memory.put("rssEndBytes", rssEnd);
+            memory.put("rssPeakSampledBytes", sampler.peakRssBytes());
+        }
+        result.put("memory", memory);
+        return result;
+    }
+
+    private List<EncodeWorkload> prepareEncodeWorkloads(JaudioEngine engine) throws Exception {
+        AudioData stereo = engine.decode(Files.readAllBytes(fixtures.resolve("tone.wav")));
+        AudioData gsm = engine.decode(Files.readAllBytes(fixtures.resolve("tone.gsm")), "gsm");
+        float[][] stereoPcm = stereo.channels();
+        float[][] gsmPcm = gsm.channels();
+        int stereoRate = stereo.sampleRate();
+        int gsmRate = gsm.sampleRate();
+        return new ArrayList<>(Arrays.asList(
+                new EncodeWorkload("wav", "tone.wav decoded to PCM", stereoPcm, stereoRate, EncodeOptions.defaults()),
+                new EncodeWorkload("aiff", "tone.wav decoded to PCM", stereoPcm, stereoRate, EncodeOptions.defaults()),
+                new EncodeWorkload("caf", "tone.wav decoded to PCM", stereoPcm, stereoRate, EncodeOptions.defaults()),
+                new EncodeWorkload("qoa", "tone.wav decoded to PCM", stereoPcm, stereoRate, EncodeOptions.defaults()),
+                new EncodeWorkload("flac", "tone.wav decoded to PCM", stereoPcm, stereoRate,
+                        EncodeOptions.builder().compression(5).build()),
+                new EncodeWorkload("ogg", "tone.wav decoded to PCM", stereoPcm, stereoRate,
+                        EncodeOptions.builder().quality(5).build()),
+                new EncodeWorkload("opus", "tone.wav decoded to PCM", stereoPcm, stereoRate,
+                        EncodeOptions.builder().bitrate(96).application("audio").build()),
+                new EncodeWorkload("webm", "tone.wav decoded to PCM", stereoPcm, stereoRate,
+                        EncodeOptions.builder().bitrate(96).application("audio").build()),
+                new EncodeWorkload("wv", "tone.wav decoded to PCM", stereoPcm, stereoRate, EncodeOptions.defaults()),
+                new EncodeWorkload("gsm", "tone.gsm decoded to PCM", gsmPcm, gsmRate, EncodeOptions.defaults())
+        ));
+    }
+
+    private Map<String, Object> measureEncodeFormat(JaudioEngine engine, EncodeWorkload workload) {
+        long[] latencies = new long[64];
+        int count = 0;
+        int errors = 0;
+        long loopStart = System.nanoTime();
+        long limitNs = TimeUnit.MILLISECONDS.toNanos(formatMs);
+        while (System.nanoTime() - loopStart < limitNs) {
+            if (count == latencies.length) {
+                latencies = Arrays.copyOf(latencies, latencies.length * 2);
+            }
+            long t0 = System.nanoTime();
+            EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate, workload.format, workload.options);
+            long t1 = System.nanoTime();
+            latencies[count++] = t1 - t0;
+            if (!verify(encoded, workload)) {
+                errors++;
+            }
+        }
+        long wallNs = System.nanoTime() - loopStart;
+        double wallSec = wallNs / 1_000_000_000.0;
+        long[] used = Arrays.copyOf(latencies, count);
+        Map<String, Object> result = baseStats(used, wallNs, errors);
+        result.put("format", workload.format);
+        result.put("inputFixture", workload.inputLabel);
+        result.put("sampleRate", workload.sampleRate);
+        result.put("channels", workload.pcm.length);
+        result.put("frames", workload.frames());
+        result.put("audioSecondsPerEncode", round(workload.durationSeconds(), 4));
+        result.put("outputBytes", workload.fingerprint.size);
+        result.put("encodesPerSecond", round(count / wallSec, 2));
+        result.put("audioSecondsPerSecond", round(count * workload.durationSeconds() / wallSec, 1));
+        result.put("encodedMBps", round(count * (double) workload.fingerprint.size / 1_000_000.0 / wallSec, 3));
+        return result;
+    }
+
+    private Map<String, Object> measureEncodeMixed(JaudioEngine engine, List<EncodeWorkload> workloads) {
+        long[] latencies = new long[512];
+        int count = 0;
+        int errors = 0;
+        double audioSeconds = 0.0;
+        long encodedBytes = 0;
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        long start = System.nanoTime();
+        long limitNs = TimeUnit.MILLISECONDS.toNanos(mixedMs);
+        int cursor = 0;
+        while (System.nanoTime() - start < limitNs) {
+            EncodeWorkload workload = workloads.get(cursor++ % workloads.size());
+            if (count == latencies.length) {
+                latencies = Arrays.copyOf(latencies, latencies.length * 2);
+            }
+            long t0 = System.nanoTime();
+            EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate, workload.format, workload.options);
+            long t1 = System.nanoTime();
+            latencies[count++] = t1 - t0;
+            if (!verify(encoded, workload)) {
+                errors++;
+            }
+            counts.merge(workload.format, 1, Integer::sum);
+            audioSeconds += workload.durationSeconds();
+            encodedBytes += encoded.size();
+        }
+        long wallNs = System.nanoTime() - start;
+        double wallSec = wallNs / 1_000_000_000.0;
+        Map<String, Object> result = baseStats(Arrays.copyOf(latencies, count), wallNs, errors);
+        result.put("durationMs", round(wallNs / 1_000_000.0, 1));
+        result.put("encodes", count);
+        result.put("encodesPerSecond", round(count / wallSec, 2));
+        result.put("audioSeconds", round(audioSeconds, 2));
+        result.put("audioSecondsPerSecond", round(audioSeconds / wallSec, 1));
+        result.put("encodedBytes", encodedBytes);
+        result.put("encodedMBps", round(encodedBytes / 1_000_000.0 / wallSec, 3));
+        result.put("countsByFormat", counts);
+        return result;
+    }
+
+    private Map<String, Object> runEncodeConcurrency() throws Exception {
+        EncodeWorkload workload;
+        try (JaudioEngine setup = new JaudioEngine()) {
+            AudioData pcm = setup.decode(Files.readAllBytes(fixtures.resolve("tone.wav")));
+            workload = new EncodeWorkload("flac", "tone.wav decoded to PCM", pcm.channels(), pcm.sampleRate(),
+                    EncodeOptions.builder().compression(5).build());
+        }
+        List<Double> loadBefore = loadAverages();
+        double singleEncodeMeanMs;
+        int perThreadIterations;
+        try (JaudioEngine engine = new JaudioEngine()) {
+            encodeAndCheck(engine, workload);
+            for (int i = 0; i < 5; i++) {
+                encodeAndCheck(engine, workload);
+            }
+            int samples = 12;
+            long t0 = System.nanoTime();
+            for (int i = 0; i < samples; i++) {
+                EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate, workload.format, workload.options);
+                if (!verify(encoded, workload)) {
+                    throw new IllegalStateException("FLAC encode calibration returned unexpected bytes");
+                }
+            }
+            singleEncodeMeanMs = (System.nanoTime() - t0) / 1e6 / samples;
+        }
+        perThreadIterations = (int) Math.max(20, Math.min(5000,
+                Math.round(targetMs / Math.max(0.05, singleEncodeMeanMs))));
+        System.out.printf(Locale.ROOT,
+                "[encode-concurrency] flac calibration %.3f ms/encode -> %d iterations per thread, %d rounds%n",
+                singleEncodeMeanMs, perThreadIterations, rounds);
+
+        Map<String, Object> concurrency = map();
+        concurrency.put("generatedAt", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString());
+        concurrency.put("workload", "whole-file FLAC encode of decoded tone.wav PCM");
+        concurrency.put("fixture", "tone.wav");
+        concurrency.put("encodedFormat", "flac");
+        concurrency.put("encoderOptions", "compression=5, bitDepth=16");
+        concurrency.put("loadAveragesBefore", loadBefore);
+        concurrency.put("calibration", mapOf(
+                "singleEncodeMeanMs", round(singleEncodeMeanMs, 4),
+                "perThreadIterations", perThreadIterations,
+                "targetPerThreadMs", targetMs,
+                "rounds", rounds,
+                "availableProcessors", Runtime.getRuntime().availableProcessors()
+        ));
+        List<Map<String, Object>> configs = new ArrayList<>();
+        double baseline = 0.0;
+        for (int threads : CONCURRENCY_LEVELS) {
+            if (threads > 1 && threads > Runtime.getRuntime().availableProcessors()) {
+                continue;
+            }
+            List<Map<String, Object>> roundResults = new ArrayList<>();
+            for (int round = 0; round < rounds; round++) {
+                Map<String, Object> rr = runEncodeConcurrentRound(threads, perThreadIterations, workload);
+                roundResults.add(rr);
+                System.out.printf(Locale.ROOT, "[encode-concurrency] %d thread(s) round %d: %.2f encodes/s, wall %.1f ms%n",
+                        threads, round + 1, rr.get("encodesPerSecond"), rr.get("wallMs"));
+            }
+            Map<String, Object> cfg = summarizeEncodeConfig(threads, perThreadIterations, roundResults);
+            if (threads == 1) {
+                baseline = (Double) cfg.get("medianEncodesPerSecond");
+            }
+            cfg.put("baselineEncodesPerSecond", round(baseline, 2));
+            cfg.put("speedup", round((Double) cfg.get("medianEncodesPerSecond") / baseline, 2));
+            cfg.put("efficiencyPercent", round((Double) cfg.get("speedup") / threads * 100.0, 1));
+            configs.add(cfg);
+        }
+        concurrency.put("configs", configs);
+
+        int sharedIterations = Math.max(10, perThreadIterations / 4);
+        Map<String, Object> shared = runEncodeSharedEngineRound(8, sharedIterations, workload);
+        shared.put("perThreadIterations", sharedIterations);
+        concurrency.put("sharedEngine", shared);
+        System.out.printf(Locale.ROOT, "[encode-concurrency] shared engine 8 threads: %.2f encodes/s, %d errors%n",
+                shared.get("encodesPerSecond"), shared.get("errors"));
+        concurrency.put("loadAveragesAfter", loadAverages());
+        return concurrency;
+    }
+
+    private Map<String, Object> runEncodeConcurrentRound(int threads, int iterations,
+                                                         EncodeWorkload workload) throws Exception {
+        List<JaudioEngine> engines = new ArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int t = 0; t < threads; t++) {
+                engines.add(new JaudioEngine());
+            }
+            for (JaudioEngine engine : engines) {
+                for (int w = 0; w < 4; w++) {
+                    encodeAndCheck(engine, workload);
+                }
+            }
+            CountDownLatch ready = new CountDownLatch(threads);
+            CountDownLatch start = new CountDownLatch(1);
+            AtomicInteger errors = new AtomicInteger();
+            List<Future<long[]>> futures = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                final JaudioEngine engine = engines.get(t);
+                futures.add(pool.submit(() -> {
+                    long[] latencies = new long[iterations];
+                    ready.countDown();
+                    start.await();
+                    for (int i = 0; i < iterations; i++) {
+                        long t0 = System.nanoTime();
+                        EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate,
+                                workload.format, workload.options);
+                        long t1 = System.nanoTime();
+                        latencies[i] = t1 - t0;
+                        if (!verify(encoded, workload)) {
+                            errors.incrementAndGet();
+                        }
+                    }
+                    return latencies;
+                }));
+            }
+            ready.await(30, TimeUnit.SECONDS);
+            SystemSampler sampler = new SystemSampler(250, false);
+            sampler.start();
+            long t0 = System.nanoTime();
+            start.countDown();
+            long[] all = new long[threads * iterations];
+            int offset = 0;
+            for (Future<long[]> future : futures) {
+                long[] partial = future.get(180, TimeUnit.SECONDS);
+                System.arraycopy(partial, 0, all, offset, partial.length);
+                offset += partial.length;
+            }
+            long wallNs = System.nanoTime() - t0;
+            sampler.stop();
+            Map<String, Object> result = baseStats(all, wallNs, errors.get());
+            result.put("threads", threads);
+            result.put("encodesPerSecond", round(all.length / (wallNs / 1_000_000_000.0), 2));
+            result.put("system", sampler.summary());
+            result.put("loadAveragesAfter", loadAverages());
+            return result;
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(10, TimeUnit.SECONDS);
+            for (JaudioEngine engine : engines) {
+                engine.close();
+            }
+        }
+    }
+
+    private Map<String, Object> summarizeEncodeConfig(int threads, int iterations,
+                                                      List<Map<String, Object>> roundResults) {
+        List<Double> throughputs = new ArrayList<>();
+        List<Double> wallMs = new ArrayList<>();
+        List<Double> p50s = new ArrayList<>();
+        List<Double> p95s = new ArrayList<>();
+        List<Double> p99s = new ArrayList<>();
+        List<Double> cpuAvg = new ArrayList<>();
+        List<Double> cpuMax = new ArrayList<>();
+        List<Double> procAvg = new ArrayList<>();
+        List<Double> procMax = new ArrayList<>();
+        List<Double> loadAvg = new ArrayList<>();
+        int errors = 0;
+        for (Map<String, Object> round : roundResults) {
+            throughputs.add((Double) round.get("encodesPerSecond"));
+            wallMs.add((Double) round.get("wallMs"));
+            p50s.add((Double) round.get("p50LatencyMs"));
+            p95s.add((Double) round.get("p95LatencyMs"));
+            p99s.add((Double) round.get("p99LatencyMs"));
+            errors += (Integer) round.get("errors");
+            @SuppressWarnings("unchecked")
+            Map<String, Object> system = (Map<String, Object>) round.get("system");
+            addIfNumber(cpuAvg, system.get("avgSystemCpuPercent"));
+            addIfNumber(cpuMax, system.get("maxSystemCpuPercent"));
+            addIfNumber(procAvg, system.get("avgProcessCpuPercent"));
+            addIfNumber(procMax, system.get("maxProcessCpuPercent"));
+            addIfNumber(loadAvg, system.get("avgLoad1m"));
+        }
+        Map<String, Object> cfg = map();
+        cfg.put("threads", threads);
+        cfg.put("perThreadIterations", iterations);
+        cfg.put("totalEncodesPerRound", threads * iterations);
+        cfg.put("rounds", roundResults);
+        cfg.put("medianEncodesPerSecond", round(median(throughputs), 2));
+        cfg.put("minEncodesPerSecond", round(Collections.min(throughputs), 2));
+        cfg.put("maxEncodesPerSecond", round(Collections.max(throughputs), 2));
+        cfg.put("medianWallMs", round(median(wallMs), 1));
+        cfg.put("medianP50LatencyMs", round(median(p50s), 4));
+        cfg.put("medianP95LatencyMs", round(median(p95s), 4));
+        cfg.put("medianP99LatencyMs", round(median(p99s), 4));
+        cfg.put("errors", errors);
+        cfg.put("avgSystemCpuPercent", round(mean(cpuAvg), 1));
+        cfg.put("maxSystemCpuPercent", round(max(cpuMax), 1));
+        cfg.put("avgProcessCpuPercent", round(mean(procAvg), 1));
+        cfg.put("maxProcessCpuPercent", round(max(procMax), 1));
+        cfg.put("avgLoad1mDuring", round(mean(loadAvg), 2));
+        return cfg;
+    }
+
+    private Map<String, Object> runEncodeSharedEngineRound(int threads, int iterations,
+                                                           EncodeWorkload workload) throws Exception {
+        JaudioEngine engine = new JaudioEngine();
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int w = 0; w < 8; w++) {
+                encodeAndCheck(engine, workload);
+            }
+            CountDownLatch ready = new CountDownLatch(threads);
+            CountDownLatch start = new CountDownLatch(1);
+            AtomicInteger errors = new AtomicInteger();
+            List<Future<long[]>> futures = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                futures.add(pool.submit(() -> {
+                    long[] latencies = new long[iterations];
+                    ready.countDown();
+                    start.await();
+                    for (int i = 0; i < iterations; i++) {
+                        long t0 = System.nanoTime();
+                        EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate,
+                                workload.format, workload.options);
+                        long t1 = System.nanoTime();
+                        latencies[i] = t1 - t0;
+                        if (!verify(encoded, workload)) {
+                            errors.incrementAndGet();
+                        }
+                    }
+                    return latencies;
+                }));
+            }
+            ready.await(30, TimeUnit.SECONDS);
+            SystemSampler sampler = new SystemSampler(250, false);
+            sampler.start();
+            long t0 = System.nanoTime();
+            start.countDown();
+            long[] all = new long[threads * iterations];
+            int offset = 0;
+            for (Future<long[]> future : futures) {
+                long[] partial = future.get(180, TimeUnit.SECONDS);
+                System.arraycopy(partial, 0, all, offset, partial.length);
+                offset += partial.length;
+            }
+            long wallNs = System.nanoTime() - t0;
+            sampler.stop();
+            Map<String, Object> result = baseStats(all, wallNs, errors.get());
+            result.put("threads", threads);
+            result.put("totalEncodes", all.length);
+            result.put("encodesPerSecond", round(all.length / (wallNs / 1_000_000_000.0), 2));
+            result.put("system", sampler.summary());
+            result.put("loadAveragesAfter", loadAverages());
+            return result;
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(10, TimeUnit.SECONDS);
+            engine.close();
+        }
+    }
+
+    private static EncodedAudio encodeAndCheck(JaudioEngine engine, EncodeWorkload workload) {
+        EncodedAudio encoded = engine.encode(workload.pcm, workload.sampleRate, workload.format, workload.options);
+        if (workload.fingerprint == null) {
+            workload.fingerprint = EncodedFingerprint.of(encoded);
+            return encoded;
+        }
+        if (workload.deterministic == null) {
+            // Ogg and Ogg Opus carry a random stream serial number (byte 14); everything
+            // else in the core encoder set is byte-deterministic. Learn the mode during
+            // warm-up, then verify either the full hash or the stable envelope.
+            workload.deterministic = verifyExact(encoded, workload.fingerprint);
+            if (!workload.deterministic && !verifyEnvelope(encoded, workload.fingerprint)) {
+                throw new IllegalStateException("Encode verification failed for " + workload.format);
+            }
+            return encoded;
+        }
+        if (!verify(encoded, workload)) {
+            throw new IllegalStateException("Encode verification failed for " + workload.format);
+        }
+        return encoded;
+    }
+
+    private static boolean verify(EncodedAudio encoded, EncodeWorkload workload) {
+        EncodedFingerprint expected = workload.fingerprint;
+        if (expected == null) {
+            return false;
+        }
+        return Boolean.FALSE.equals(workload.deterministic)
+                ? verifyEnvelope(encoded, expected)
+                : verifyExact(encoded, expected);
+    }
+
+    private static boolean verifyExact(EncodedAudio encoded, EncodedFingerprint expected) {
+        return expected != null && encoded.format().equals(expected.format)
+                && encoded.size() == expected.size
+                && Arrays.hashCode(encoded.bytes()) == expected.signature;
+    }
+
+    private static boolean verifyEnvelope(EncodedAudio encoded, EncodedFingerprint expected) {
+        if (expected == null || !encoded.format().equals(expected.format) || encoded.size() != expected.size) {
+            return false;
+        }
+        byte[] bytes = encoded.bytes();
+        for (int i = 0; i < expected.head.length; i++) {
+            if (bytes[i] != expected.head[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static final class EncodedFingerprint {
+        final String format;
+        final int size;
+        final int signature;
+        final byte[] head;
+
+        EncodedFingerprint(String format, int size, int signature, byte[] head) {
+            this.format = format;
+            this.size = size;
+            this.signature = signature;
+            this.head = head;
+        }
+
+        static EncodedFingerprint of(EncodedAudio encoded) {
+            byte[] bytes = encoded.bytes();
+            // Prefix before Ogg's random serial at byte 14; other envelopes are deterministic.
+            byte[] head = Arrays.copyOf(bytes, Math.min(14, bytes.length));
+            return new EncodedFingerprint(encoded.format(), encoded.size(), Arrays.hashCode(bytes), head);
+        }
+    }
+
+    private static final class EncodeWorkload {
+        final String format;
+        final String inputLabel;
+        final float[][] pcm;
+        final int sampleRate;
+        final EncodeOptions options;
+        EncodedFingerprint fingerprint;
+        Boolean deterministic;
+
+        EncodeWorkload(String format, String inputLabel, float[][] pcm, int sampleRate, EncodeOptions options) {
+            this.format = format;
+            this.inputLabel = inputLabel;
+            this.pcm = pcm;
+            this.sampleRate = sampleRate;
+            this.options = options;
+        }
+
+        int frames() {
+            return pcm[0].length;
+        }
+
+        double durationSeconds() {
+            return frames() / (double) sampleRate;
         }
     }
 

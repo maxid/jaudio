@@ -39,11 +39,17 @@ import java.util.TreeSet;
  */
 public final class JaudioEngine implements AutoCloseable {
     private static final String BRIDGE = "__jaudioBridge";
+    private static final String ENCODE_BRIDGE = "__jaudioEncodeBridge";
     private static final String INPUT_GLOBAL = "__jaudio_input";
     private static final String FORMAT_GLOBAL = "__jaudio_format";
+    private static final String PCM_GLOBAL = "__jaudio_pcm";
+    private static final String ENCODE_FORMAT_GLOBAL = "__jaudio_encode_format";
+    private static final String ENCODE_OPTIONS_GLOBAL = "__jaudio_encode_options";
     private static final String BUNDLE_RESOURCE = "/io/github/maxid/jaudio/jaudio-bundle.js";
+    private static final String ENCODE_BUNDLE_RESOURCE = "/io/github/maxid/jaudio/jaudio-encode-bundle.js";
 
     private static final Map<String, String> FORMAT_ALIASES;
+    private static final Map<String, String> ENCODE_FORMAT_ALIASES;
 
     static {
         Map<String, String> aliases = new HashMap<>();
@@ -53,6 +59,14 @@ public final class JaudioEngine implements AutoCloseable {
         aliases.put("wave", "wav");
         aliases.put("aif", "aiff");
         FORMAT_ALIASES = Collections.unmodifiableMap(aliases);
+
+        Map<String, String> encodeAliases = new HashMap<>();
+        encodeAliases.put("oga", "ogg");
+        encodeAliases.put("vorbis", "ogg");
+        encodeAliases.put("wave", "wav");
+        encodeAliases.put("aif", "aiff");
+        encodeAliases.put("wavpack", "wv");
+        ENCODE_FORMAT_ALIASES = Collections.unmodifiableMap(encodeAliases);
     }
 
     private static final IJavetLogger SILENT_LOGGER = new IJavetLogger() {
@@ -79,6 +93,7 @@ public final class JaudioEngine implements AutoCloseable {
 
     private final V8Runtime runtime;
     private final Set<String> supportedFormats;
+    private final Set<String> supportedEncodeFormats;
     private volatile boolean closed;
 
     /**
@@ -97,13 +112,20 @@ public final class JaudioEngine implements AutoCloseable {
             // Keep V8 from logging transient promise rejections that upstream codecs create.
             created.setPromiseRejectCallback((event, promise, value) -> {
             });
-            created.getExecutor(loadBundle()).executeVoid();
-            String formats = created.getExecutor(BRIDGE + ".formats.join(',')").executeString();
-            if (formats == null || formats.isEmpty()) {
+            created.getExecutor(loadBundle(BUNDLE_RESOURCE)).executeVoid();
+            created.getExecutor(loadBundle(ENCODE_BUNDLE_RESOURCE)).executeVoid();
+            String decodeFormats = created.getExecutor(BRIDGE + ".formats.join(',')").executeString();
+            if (decodeFormats == null || decodeFormats.isEmpty()) {
                 throw new JaudioException("Decoder bundle did not register any formats");
             }
-            Set<String> set = new TreeSet<>(Arrays.asList(formats.split(",")));
-            this.supportedFormats = Collections.unmodifiableSet(set);
+            String encodeFormats = created.getExecutor(ENCODE_BRIDGE + ".formats.join(',')").executeString();
+            if (encodeFormats == null || encodeFormats.isEmpty()) {
+                throw new JaudioException("Encoder bundle did not register any formats");
+            }
+            this.supportedFormats = Collections.unmodifiableSet(
+                    new TreeSet<>(Arrays.asList(decodeFormats.split(","))));
+            this.supportedEncodeFormats = Collections.unmodifiableSet(
+                    new TreeSet<>(Arrays.asList(encodeFormats.split(","))));
             this.runtime = created;
         } catch (JavetException | LinkageError | RuntimeException e) {
             if (created != null) {
@@ -128,6 +150,15 @@ public final class JaudioEngine implements AutoCloseable {
      */
     public Set<String> supportedFormats() {
         return supportedFormats;
+    }
+
+    /**
+     * Returns the canonical encoder format names available in this build, in alphabetical
+     * order. With the default bundle this is: {@code aiff, caf, flac, gsm, ogg, opus, qoa,
+     * wav, webm, wv}.
+     */
+    public Set<String> supportedEncodeFormats() {
+        return supportedEncodeFormats;
     }
 
     /**
@@ -181,6 +212,68 @@ public final class JaudioEngine implements AutoCloseable {
     public synchronized AudioData decode(InputStream input, String format) throws IOException {
         Objects.requireNonNull(input, "input");
         return decodeInternal(input.readAllBytes(), format);
+    }
+
+    /**
+     * Encodes decoded PCM using the input's sample rate and upstream encoder defaults.
+     *
+     * @param audio  PCM returned by a decode call or constructed through the API
+     * @param format canonical encoder format or alias
+     * @return immutable encoded bytes with format and MIME metadata
+     * @throws UnsupportedFormatException if this build has no such encoder
+     * @throws JaudioException            if the upstream encoder rejects the input or options
+     */
+    public synchronized EncodedAudio encode(AudioData audio, String format) {
+        return encode(audio, format, EncodeOptions.defaults());
+    }
+
+    /**
+     * Encodes decoded PCM using the input's sample rate and explicit options.
+     *
+     * @param audio   PCM returned by a decode call or constructed through the API
+     * @param format  canonical encoder format or alias
+     * @param options encoder options, or {@code null} for upstream defaults
+     * @return immutable encoded bytes with format and MIME metadata
+     */
+    public synchronized EncodedAudio encode(AudioData audio, String format, EncodeOptions options) {
+        ensureOpen();
+        Objects.requireNonNull(audio, "audio");
+        return encodeInternal(audio.sampleRate(), audio.rawChannels(), format, options);
+    }
+
+    /**
+     * Encodes planar float PCM with upstream encoder defaults.
+     *
+     * @param channels   one {@code float[]} per channel; every channel must have the same positive length
+     * @param sampleRate PCM sample rate in Hz
+     * @param format     canonical encoder format or alias
+     * @return immutable encoded bytes with format and MIME metadata
+     */
+    public synchronized EncodedAudio encode(float[][] channels, int sampleRate, String format) {
+        return encode(channels, sampleRate, format, EncodeOptions.defaults());
+    }
+
+    /**
+     * Encodes planar float PCM with explicit options.
+     *
+     * <p>Format names are the upstream {@code @audio/encode} names. Common aliases are
+     * accepted: {@code wave} to {@code wav}, {@code aif} to {@code aiff}, {@code oga} or
+     * {@code vorbis} to {@code ogg}, and {@code wavpack} to {@code wv}. The explicit
+     * {@code sampleRate} argument is placed into the upstream options automatically.</p>
+     *
+     * @param channels   one {@code float[]} per channel; every channel must have the same positive length
+     * @param sampleRate PCM sample rate in Hz
+     * @param format     canonical encoder format or alias
+     * @param options    encoder options, or {@code null} for upstream defaults
+     * @return immutable encoded bytes with format and MIME metadata
+     * @throws UnsupportedFormatException if this build has no such encoder
+     * @throws JaudioException            if the upstream encoder rejects the input or options
+     */
+    public synchronized EncodedAudio encode(float[][] channels, int sampleRate, String format,
+                                            EncodeOptions options) {
+        ensureOpen();
+        validatePcm(channels, sampleRate);
+        return encodeInternal(sampleRate, channels, format, options);
     }
 
     /**
@@ -273,6 +366,100 @@ public final class JaudioEngine implements AutoCloseable {
         } catch (JavetException e) {
             throw new JaudioException("Embedded decoder failed: " + describe(e), e);
         }
+    }
+
+    private EncodedAudio encodeInternal(int sampleRate, float[][] channels, String format,
+                                        EncodeOptions options) {
+        String canonical = canonicalEncodeFormat(format);
+        EncodeOptions effective = options == null ? EncodeOptions.defaults() : options;
+        String optionsJson = effective.toJson(sampleRate);
+        int frames = channels[0].length;
+        try (V8ValueArray pcm = runtime.createV8ValueArray()) {
+            for (int c = 0; c < channels.length; c++) {
+                try (V8ValueTypedArray typed = runtime.createV8ValueTypedArray(V8ValueType.Float32Array, frames)) {
+                    typed.fromFloats(channels[c]);
+                    if (!pcm.set(c, typed)) {
+                        throw new JaudioException("Unable to transfer PCM channel " + c + " into V8");
+                    }
+                }
+            }
+            setGlobal(PCM_GLOBAL, pcm);
+            setGlobalString(ENCODE_FORMAT_GLOBAL, canonical);
+            setGlobalString(ENCODE_OPTIONS_GLOBAL, optionsJson);
+            try {
+                String expression = ENCODE_BRIDGE + ".encode(" + ENCODE_FORMAT_GLOBAL + ", "
+                        + PCM_GLOBAL + ", " + ENCODE_OPTIONS_GLOBAL + ")";
+                try (V8ValuePromise promise = runtime.getExecutor(expression).execute()) {
+                    while (promise.isPending()) {
+                        runtime.await(V8AwaitMode.RunOnce);
+                    }
+                    if (promise.isRejected()) {
+                        throw new JaudioException("Encoder promise rejected: " + promiseResultText(promise));
+                    }
+                    try (V8ValueObject response = promise.getResult()) {
+                        if (!Boolean.TRUE.equals(response.getBoolean("ok"))) {
+                            throw bridgeError(response);
+                        }
+                        String resultFormat = response.getString("format");
+                        String mimeType = response.getString("mimeType");
+                        try (V8ValueTypedArray output = response.get("value")) {
+                            byte[] bytes = output.toBytes();
+                            if (bytes == null || bytes.length == 0) {
+                                throw new JaudioException("Encoder returned no output for format '" + canonical + "'");
+                            }
+                            return new EncodedAudio(
+                                    resultFormat == null || resultFormat.isEmpty() ? canonical : resultFormat,
+                                    mimeType == null || mimeType.isEmpty() ? "application/octet-stream" : mimeType,
+                                    bytes);
+                        }
+                    }
+                }
+            } finally {
+                clearGlobal(PCM_GLOBAL);
+                clearGlobal(ENCODE_FORMAT_GLOBAL);
+                clearGlobal(ENCODE_OPTIONS_GLOBAL);
+            }
+        } catch (JavetException e) {
+            throw new JaudioException("Embedded encoder failed: " + describe(e), e);
+        }
+    }
+
+    private static void validatePcm(float[][] channels, int sampleRate) {
+        if (sampleRate <= 0) {
+            throw new IllegalArgumentException("sampleRate must be positive");
+        }
+        Objects.requireNonNull(channels, "channels");
+        if (channels.length == 0) {
+            throw new IllegalArgumentException("at least one PCM channel is required");
+        }
+        int frames = -1;
+        for (int c = 0; c < channels.length; c++) {
+            Objects.requireNonNull(channels[c], "channels[" + c + "]");
+            if (channels[c].length == 0) {
+                throw new IllegalArgumentException("PCM channel " + c + " contains no frames");
+            }
+            if (frames < 0) {
+                frames = channels[c].length;
+            } else if (channels[c].length != frames) {
+                throw new IllegalArgumentException("PCM channel " + c + " has " + channels[c].length
+                        + " frames; expected " + frames);
+            }
+        }
+    }
+
+    private String canonicalEncodeFormat(String format) {
+        Objects.requireNonNull(format, "format");
+        String normalized = format.trim().toLowerCase(Locale.ROOT);
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("format must not be blank");
+        }
+        String canonical = ENCODE_FORMAT_ALIASES.getOrDefault(normalized, normalized);
+        if (!supportedEncodeFormats.contains(canonical)) {
+            throw new UnsupportedFormatException("Unsupported encode format '" + format
+                    + "' in this jaudio build. Supported encode formats: "
+                    + String.join(", ", supportedEncodeFormats));
+        }
+        return canonical;
     }
 
     private AudioData toAudioData(V8ValueObject value, String requestedFormat) throws JavetException {
@@ -375,14 +562,14 @@ public final class JaudioEngine implements AutoCloseable {
         }
     }
 
-    private static String loadBundle() {
-        try (InputStream in = JaudioEngine.class.getResourceAsStream(BUNDLE_RESOURCE)) {
+    private static String loadBundle(String resource) {
+        try (InputStream in = JaudioEngine.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new JaudioException("Missing decoder bundle resource " + BUNDLE_RESOURCE);
+                throw new JaudioException("Missing bundle resource " + resource);
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new JaudioException("Unable to read decoder bundle: " + describe(e), e);
+            throw new JaudioException("Unable to read bundle " + resource + ": " + describe(e), e);
         }
     }
 

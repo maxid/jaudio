@@ -32,13 +32,13 @@ jobs:
       - name: Run integration tests and build jars
         run: mvn -B verify
       - name: Compile standalone smoke example
-        run: javac -d target/smoke -cp target/jaudio-4.4.0-all.jar examples/Smoke.java
+        run: javac -d target/smoke -cp target/jaudio-4.5.0-all.jar examples/Smoke.java
       - name: Run standalone all.jar smoke test (Unix)
         if: runner.os != 'Windows'
-        run: java -cp "target/jaudio-4.4.0-all.jar:target/smoke" Smoke src/test/resources/fixtures/tone.ogg
+        run: java -cp "target/jaudio-4.5.0-all.jar:target/smoke" Smoke src/test/resources/fixtures/tone.ogg
       - name: Run standalone all.jar smoke test (Windows)
         if: runner.os == 'Windows'
-        run: java -cp "target/jaudio-4.4.0-all.jar;target/smoke" Smoke src/test/resources/fixtures/tone.ogg
+        run: java -cp "target/jaudio-4.5.0-all.jar;target/smoke" Smoke src/test/resources/fixtures/tone.ogg
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -48,19 +48,19 @@ jobs:
           if-no-files-found: ignore
 
   bundle-reproducibility:
-    name: Node bundle reproducibility
+    name: Node bundle reproducibility and versions
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check jaudio and upstream versions are aligned
+      - name: Check jaudio release and both upstream pins are aligned
         run: node scripts/check-version.mjs
-      - name: Rebuild core bundle from pinned upstream commit
+      - name: Rebuild decode and encode core bundles from pinned upstream commits
         run: node scripts/build-js.mjs
-      - name: Ensure checked-in bundle is up to date
-        run: git diff --exit-code -- src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js
+      - name: Ensure checked-in decode and encode bundles are up to date
+        run: git diff --exit-code -- src/main/resources/io/github/maxid/jaudio/
 
   site:
     name: VitePress bilingual site

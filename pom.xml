@@ -6,12 +6,12 @@
 
   <groupId>io.github.maxid</groupId>
   <artifactId>jaudio</artifactId>
-  <!-- Version policy: keep this equal to the wrapped @audio/decode version. -->
-  <version>4.4.0</version>
+  <!-- jaudio's own release version; upstream decode/encode pins live in properties below. -->
+  <version>4.5.0</version>
   <packaging>jar</packaging>
 
   <name>jaudio</name>
-  <description>Decode audio to PCM samples in Java, powered by @audio/decode running in an embedded V8 isolate.</description>
+  <description>Decode and encode audio in Java, powered by @audio/decode and @audio/encode running in an embedded V8 isolate.</description>
   <url>https://github.com/maxid/jaudio</url>
   <inceptionYear>2026</inceptionYear>
 
@@ -48,6 +48,8 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
     <maven.compiler.release>11</maven.compiler.release>
+    <decode.version>4.4.0</decode.version>
+    <encode.version>1.13.0</encode.version>
     <javet.version>6.0.5</javet.version>
     <junit.version>5.11.4</junit.version>
   </properties>

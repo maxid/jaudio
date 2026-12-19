@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import env from '../../data/environment.json'
 import stress from '../../data/stress-results.json'
 
 const props = defineProps({ lang: { type: String, default: 'zh' } })
@@ -44,7 +45,7 @@ const gib = bytes => `${nf(bytes / 1024 ** 3, 2)} GiB`
   <div class="stress-report">
     <div class="srun-meta">
       <span>{{ t('实测时间', 'Measured') }}: {{ stress.generatedAt }}</span>
-      <span>jaudio 4.4.0</span>
+      <span>jaudio {{ env.jaudioVersion }}</span>
       <span>{{ t('混合持续', 'Mixed duration') }}: {{ nf(stress.mixed.durationMs / 1000, 1) }} s</span>
       <span>{{ t('格式轮次', 'Format slices') }}: {{ stress.config.formatDurationMs / 1000 }} s</span>
     </div>

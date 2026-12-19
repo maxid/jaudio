@@ -101,6 +101,14 @@ public final class AudioData {
     }
 
     /**
+     * Internal, copy-free channel view for the encoder within this package. The returned
+     * arrays are never exposed to callers and the encoder only copies them into V8.
+     */
+    float[][] rawChannels() {
+        return channels;
+    }
+
+    /**
      * Returns all channels interleaved frame by frame into a new array:
      * {@code [c0f0, c1f0, ..., c0f1, c1f1, ...]}.
      */

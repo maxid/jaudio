@@ -12,7 +12,7 @@ description: Build jaudio from source, regenerate the upstream JS/WASM bundle, r
 - **Git** for fetching the pinned upstream commit and for page timestamps.
 - **GPG and Maven Central credentials** only when actually deploying to Central.
 
-The generated `jaudio-bundle.js` is checked in, so building the Java library does not require Node.js.
+The generated decode `jaudio-bundle.js` and encode `jaudio-encode-bundle.js` are checked in, so building the Java library does not require Node.js.
 
 ## Build the Java library
 
@@ -20,10 +20,10 @@ The generated `jaudio-bundle.js` is checked in, so building the Java library doe
 mvn clean verify
 ```
 
-This runs 30 integration tests and produces:
+This runs 42 integration tests and produces:
 
-- `target/jaudio-4.4.0.jar`: regular Maven library jar, about 1.1 MB;
-- `target/jaudio-4.4.0-all.jar`: universal jar with classifier `all`, about 79 MB, bundling five-platform V8 natives, upstream JS/WASM and license material.
+- `target/jaudio-4.5.0.jar`: regular Maven library jar, about 1.7 MB;
+- `target/jaudio-4.5.0-all.jar`: universal jar with classifier `all`, about 79 MB, bundling five-platform V8 natives, upstream JS/WASM and license material.
 
 Published coordinates:
 
@@ -31,7 +31,7 @@ Published coordinates:
 <dependency>
   <groupId>io.github.maxid</groupId>
   <artifactId>jaudio</artifactId>
-  <version>4.4.0</version>
+  <version>4.5.0</version>
 </dependency>
 ```
 
@@ -39,13 +39,14 @@ Run `mvn install` for the local repository, or `mvn deploy` once signing and Cen
 
 ## Version policy
 
-jaudio tracks the wrapped upstream `@audio/decode` version: both are **4.4.0**. CI runs `node scripts/check-version.mjs` to keep these three locations equal:
+jaudio uses its own semantic release version. `4.5.0` is the feature release that keeps compatibility with `@audio/decode 4.4.0` and adds `@audio/encode 1.13.0`. The release version and upstream pins are separate; CI runs `node scripts/check-version.mjs` to verify:
 
-1. the project `<version>` in `pom.xml`;
-2. `UPSTREAM_VERSION` in `scripts/build-js.mjs`;
-3. the bridge `version` exposed by `scripts/js/bridge-entry.js`.
+1. the project `<version>` in `pom.xml` equals `version` in `site/package.json` (`4.5.0`);
+2. `<decode.version>4.4.0</decode.version>` in `pom.xml` == `DECODE.version` in `scripts/build-js.mjs` == the `version` literal in `scripts/js/bridge-entry.js`;
+3. `<encode.version>1.13.0</encode.version>` == `ENCODE.version` == `scripts/js/encode-bridge-entry.js` `version`;
+4. both upstream commit pins match the documented SHAs.
 
-When upgrading upstream, also update `site/package.json`, README files, artifact names in docs, and rerun tests and benchmarks.
+When upgrading either upstream, update those locations, README files and artifact names in docs, then rerun all tests and benchmarks.
 
 ## Regenerate the upstream bundle
 
@@ -53,12 +54,14 @@ When upgrading upstream, also update `site/package.json`, README files, artifact
 node scripts/build-js.mjs
 ```
 
-The script fetches pinned commit `audiojs/decode@58c36d894fb2f59e0d943d61f1b584d2777db7a2`, runs the upstream `npm ci` against its lockfile, keeps only allow-listed core registrations, bundles everything into one IIFE and writes `src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js` with a SHA-256 record.
+The script fetches pinned commits `audiojs/decode@58c36d894fb2f59e0d943d61f1b584d2777db7a2` and `audiojs/encode@ec691796d760d1f5481d0a7499ff42b75c3e7fc0`, runs each upstream's `npm ci` from its own lockfile, keeps 19 decode registrations and 10 encode registrations (dropping metadata writers for excluded formats), bundles each side into an IIFE and writes `jaudio-bundle.js` and `jaudio-encode-bundle.js` under `src/main/resources/io/github/maxid/jaudio/` with SHA-256 records.
 
-The full bundle containing GPL/LGPL decoders requires an explicit output path:
+Pass `--full` for full bundles containing GPL/LGPL/FDK codecs. They overwrite the default resources unless `--out-dir` is supplied; use `--target decode|encode` to build one side:
 
 ```bash
-node scripts/build-js.mjs --full --out src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js
+node scripts/build-js.mjs --full
+node scripts/build-js.mjs --full --out-dir /tmp/jaudio-full
+node scripts/build-js.mjs --full --target encode --out-dir /tmp/jaudio-full
 ```
 
 ## Run stress and concurrency benchmarks
@@ -73,9 +76,11 @@ node benchmarks/sync-site-data.mjs
 
 Results land in `benchmarks/results/`:
 
-- `environment.json`: CPU, RAM, OS, JDK, V8, Javet and upstream versions;
-- `stress-results.json`: per-format sustained stress, 15-second mixed workload, latency percentiles, JVM heap and sampling;
-- `concurrency-results.json`: 1/2/4/8 independent engines with throughput, speedup, efficiency, latency and the shared-engine check.
+- `environment.json`: CPU, RAM, OS, JDK, V8, Javet and both upstream pins;
+- `stress-results.json`: 16-format decode stress, 15-second mixed workload, latency percentiles, JVM heap and samples;
+- `concurrency-results.json`: decode with 1/2/4/8 independent engines, throughput, speedup, efficiency, latency, shared-engine check and CPU samples;
+- `encode-stress-results.json`: 10-format encode stress, 15-second mixed workload, output sizes, latency, heap and samples;
+- `encode-concurrency-results.json`: 1/2/4/8 independent engines encoding FLAC, shared-engine check and CPU samples.
 
 Adjust durations with `--format-ms`, `--mixed-ms`, `--rounds` and `--target-ms`. Site components import the synced JSON directly, so rerunning the harness and syncing refreshes the performance pages. The published pages show the checked-in snapshot in `benchmarks/results/`, not a live monitor.
 
@@ -137,7 +142,7 @@ After pushing to `main`, the deployed URL appears in the Actions `deploy` job ou
 Before the first Central release:
 
 1. Sign in to [Central Portal](https://central.sonatype.com/) with GitHub account `maxid` and confirm the `io.github.maxid` namespace is Verified.
-2. Add `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin` and `central-publishing-maven-plugin` in a `release` profile; decide whether to publish the ~79 MB `all` classifier (publishing it only on GitHub Releases is recommended).
+2. Add `maven-source-plugin`, `maven-javadoc-plugin`, `maven-gpg-plugin` and `central-publishing-maven-plugin` in a `release` profile; decide whether to publish the ~80 MB `all` classifier (publishing it only on GitHub Releases is recommended).
 3. Create a GPG key and publish its public key; store the Central user token and passphrase in CI secrets or `~/.m2/settings.xml`.
-4. Review third-party and LGPL obligations; make sure tag `v4.4.0` matches SCM metadata.
+4. Review third-party, decode LGPL and optional encode GPL/LGPL/FDK obligations; make sure tag `v4.5.0` matches SCM metadata.
 5. Upload in manual-publish mode, inspect Portal validation and then publish. Published Central coordinates are immutable.

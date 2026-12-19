@@ -1,33 +1,33 @@
 ---
 title: Measured Performance
-description: Overview of jaudio 4.4.0 stress, concurrency and system-load measurements.
+description: Overview of jaudio 4.5.0 stress, concurrency and system-load measurements for both decoding and encoding.
 pageClass: wide-page
 aside: false
 ---
 
 # Measured Performance
 
-This section reports what jaudio 4.4.0 actually did on a real machine, not theoretical peaks. Raw JSON, the benchmark harness and fixtures are all in the repository so you can reproduce them or replace them with your own hardware. Full timing, machine details and methodology are on the [System Load](/en/performance/system-load) page.
+This section reports what jaudio 4.5.0 actually did on a real machine for both decoding and encoding: all 19 decode labels and 10 core encoders are covered. Raw JSON, the benchmark harness and fixtures are checked in so you can reproduce them or substitute your own hardware. Timing, machine details and methodology are on the [System Load](/en/performance/system-load) page.
 
 <PerformanceSummary lang="en" />
 
-## What each suite answers
+## Three suites covering both decode and encode
 
 <div class="perf-link-grid">
   <a class="perf-link-card" href="./stress.html">
     <span class="perf-link-index">01</span>
     <strong>Stress test →</strong>
-    <p>Sixteen formats are stressed for two seconds each, followed by a fifteen-second round-robin mixed workload. Inspect throughput, p50/p95/p99 latency, PCM verification and post-GC JVM heap.</p>
+    <p>Decode 16 formats for two seconds each plus a 15-second mixed load; encode 10 formats for two seconds each plus another 15-second mixed load. Inspect throughput, p50/p95/p99, output checks and JVM heap movement.</p>
   </a>
   <a class="perf-link-card" href="./concurrency.html">
     <span class="perf-link-index">02</span>
     <strong>Concurrency test →</strong>
-    <p>1 / 2 / 4 / 8 independent JaudioEngine instances decode FLAC across three rounds, reporting medians. A separate test has eight threads share one engine.</p>
+    <p>1 / 2 / 4 / 8 independent JaudioEngine instances decode and encode FLAC in respective suites, with medians over three rounds. A separate test has eight threads share one engine.</p>
   </a>
   <a class="perf-link-card" href="./system-load.html">
     <span class="perf-link-index">03</span>
     <strong>System load →</strong>
-    <p>CPU model, RAM, OS, JDK, V8 and Javet versions of the Apple M1 Max host, plus pre/post load averages, sampled CPU utilisation and JVM heap.</p>
+    <p>The Apple M1 Max host: CPU, RAM, OS, JDK, V8, Javet and both upstream pins, plus host load, sampled CPU utilisation and JVM heap during decode and encode stress.</p>
   </a>
 </div>
 
@@ -35,17 +35,22 @@ This section reports what jaudio 4.4.0 actually did on a real machine, not theor
 
 | Metric | Measured |
 |---|---:|
-| Highest per-format sustained throughput | WAV 5,267.7 decodes/s; GSM decoded at 3,306.8× realtime |
-| Fifteen-second mixed workload | 11,344 decodes, 756.14 decodes/s, 449.0× realtime |
-| Mixed-workload latency | p50 1.041 ms · p95 3.616 ms · p99 3.938 ms |
-| Peak concurrency (8 independent engines) | 8,153.13 decodes/s, 5.39× speedup, 67.4% efficiency, 0 errors |
-| Shared engine (8 threads) | 1,402.30 decodes/s, 0 errors, calls serialized |
-| Host CPU during stress | 35.1% average, 66.9% peak; JVM process averaged 10.6% |
-| JVM heap after explicit GC | About 9.1 MiB, below the 15.9 MiB seen before stress |
+| Decode per-format sustained stress | WAV up to 5,941.8 decodes/s; GSM at 3,576.5× realtime |
+| 15-second mixed decode | 11,570 decodes, 771.29 decodes/s, 458.0× realtime, 0 errors |
+| Mixed decode latency | p50 1.009 ms · p95 3.574 ms · p99 3.856 ms |
+| Decode with 8 independent engines (FLAC) | 8,681.54 decodes/s, 5.19× speedup, 64.9% efficiency, 0 errors |
+| Decode on a shared engine (8 threads) | 1,577.18 decodes/s, 94.3% of single-engine baseline, 0 errors |
+| Encode per-format sustained stress | WAV up to 5,370.7 encodes/s; GSM at 1,756.7× realtime |
+| 15-second mixed encode | 3,396 encodes, 226.06 encodes/s, 106.2× realtime, 0 errors |
+| Mixed encode latency | p50 1.670 ms · p95 27.169 ms · p99 28.321 ms |
+| Encode with 8 independent engines (FLAC) | 4,343.10 encodes/s, 5.85× speedup, 73.1% efficiency, 0 errors |
+| Encode on a shared engine (8 threads) | 727.34 encodes/s, 98.0% of single-engine baseline, 0 errors |
+| Host CPU during stress | Decode: 30.5% avg / 69.8% peak; encode: 35.3% avg / 69.8% peak |
+| JVM heap after explicit GC | Decode 9.1 MiB; encode 9.0 MiB, both below each phase's starting level |
 
 <div class="perf-disclaimer">
   <strong>How to read these numbers</strong>
-  <p>The host is a shared Apple M1 Max development machine, not an isolated benchmark lab. It started the stress run with a 1-minute load average near 15.9 on 10 logical CPUs, indicating co-tenant workloads. Absolute figures are therefore best used for relative comparisons and capacity intuition in the same environment; concurrency scaling reflects the resources actually available on that shared host. Every number comes from the same checked-in snapshot under <code>benchmarks/results/</code>; nothing is hand-edited.</p>
+  <p>The host is a shared 10-logical-CPU Apple M1 Max development machine, not an isolated benchmark lab. Its 1-minute load was about 10.33 when the environment snapshot was taken, fluctuated around 9–16 during decode tests and rose to roughly 16–20 during the encode phase. Absolute values are best used for relative comparison in the same environment; encode concurrency especially reflects co-tenant load. Every number comes from the same checked-in snapshot under <code>benchmarks/results/</code>; nothing is hand-edited.</p>
 </div>
 
 ## Reproduce it
@@ -57,7 +62,7 @@ node benchmarks/sync-site-data.mjs
 cd site && npm run build
 ```
 
-The harness runs on JDK 17 (the library itself still targets Java 11). Use `--format-ms`, `--mixed-ms`, `--rounds` and similar options for a shorter smoke run.
+The harness runs on JDK 17 (the library still targets Java 11). Use `--format-ms`, `--mixed-ms`, `--rounds` and similar flags for shorter runs; `--mode encode` runs both encode suites, while `--mode stress` or `concurrency` selects the corresponding decode suite.
 
 <style scoped>
 .perf-link-grid {

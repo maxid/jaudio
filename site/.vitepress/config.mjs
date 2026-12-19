@@ -9,6 +9,8 @@ const zhSidebar = [
     text: '使用指南',
     items: [
       { text: '快速开始', link: '/guide/getting-started' },
+      { text: '编码指南', link: '/guide/encoding' },
+      { text: '编解码使用场景', link: '/guide/workflows' },
       { text: '格式与许可证', link: '/guide/formats' },
       { text: '构建与发布', link: '/guide/build' },
       { text: '架构原理', link: '/architecture' }
@@ -30,6 +32,8 @@ const enSidebar = [
     text: 'Guide',
     items: [
       { text: 'Getting Started', link: '/en/guide/getting-started' },
+      { text: 'Encoding Guide', link: '/en/guide/encoding' },
+      { text: 'Encode/Decode Workflows', link: '/en/guide/workflows' },
       { text: 'Formats & Licenses', link: '/en/guide/formats' },
       { text: 'Build & Release', link: '/en/guide/build' },
       { text: 'Architecture', link: '/en/architecture' }
@@ -89,7 +93,7 @@ const enSearch = {
 export default defineConfig({
   base: '/jaudio/',
   title: 'jaudio',
-  description: 'Use @audio/decode from Java through an embedded V8 runtime. Bilingual docs and measured benchmarks.',
+  description: 'Decode and encode audio in Java with @audio/decode and @audio/encode through an embedded V8 runtime. Bilingual docs and measured benchmarks.',
   lang: 'zh-CN',
   lastUpdated: true,
   srcExclude: ['**/README.md'],
@@ -98,8 +102,8 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#0d9488' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'jaudio' }],
-    ['meta', { property: 'og:title', content: 'jaudio — @audio/decode for Java' }],
-    ['meta', { property: 'og:description', content: 'Cross-platform Java audio decoding via embedded V8, with bilingual docs and real stress, concurrency and system-load benchmarks.' }],
+    ['meta', { property: 'og:title', content: 'jaudio — @audio/decode + @audio/encode for Java' }],
+    ['meta', { property: 'og:description', content: 'Cross-platform Java audio decoding and encoding via embedded V8, with bilingual docs and real stress, concurrency and system-load benchmarks.' }],
     ['meta', { property: 'og:url', content: SITE }],
     ['meta', { name: 'twitter:card', content: 'summary' }]
   ],
@@ -131,13 +135,13 @@ export default defineConfig({
       label: '简体中文',
       lang: 'zh-CN',
       title: 'jaudio',
-      description: '通过内嵌 V8 在 Java 中复用 @audio/decode，包含中英文文档与真实压力、并发、系统负载实测。',
+      description: '通过内嵌 V8 在 Java 中复用 @audio/decode 与 @audio/encode，包含中英文文档、使用场景与真实压力、并发、系统负载实测。',
       themeConfig: {
         nav: [
           { text: '指南', link: '/guide/getting-started', activeMatch: '/guide/' },
           { text: '性能实测', link: '/performance/', activeMatch: '/performance/' },
           { text: '架构', link: '/architecture', activeMatch: '/architecture' },
-          { text: 'v4.4.0', link: `${REPO}/releases/tag/v4.4.0` }
+          { text: 'v4.5.0', link: `${REPO}/releases/tag/v4.5.0` }
         ],
         sidebar: zhSidebar,
         search: zhSearch,
@@ -146,7 +150,7 @@ export default defineConfig({
           text: '在 GitHub 上编辑此页'
         },
         footer: {
-          message: '基于 Apache-2.0 发布 · 内嵌上游 @audio/decode 4.4.0 与 Javet 6.0.5 · 第三方许可证见仓库声明',
+          message: '基于 Apache-2.0 发布 · 内嵌上游 @audio/decode 4.4.0、@audio/encode 1.13.0 与 Javet 6.0.5 · 第三方许可证见仓库声明',
           copyright: 'Copyright © 2026 maxid · jaudio'
         }
       }
@@ -156,13 +160,13 @@ export default defineConfig({
       lang: 'en-US',
       link: '/en/',
       title: 'jaudio',
-      description: 'Use @audio/decode from Java through an embedded V8 runtime. Includes real stress, concurrency and system-load benchmarks.',
+      description: 'Decode and encode audio in Java with @audio/decode and @audio/encode through an embedded V8 runtime. Includes real stress, concurrency and system-load benchmarks.',
       themeConfig: {
         nav: [
           { text: 'Guide', link: '/en/guide/getting-started', activeMatch: '/en/guide/' },
           { text: 'Performance', link: '/en/performance/', activeMatch: '/en/performance/' },
           { text: 'Architecture', link: '/en/architecture', activeMatch: '/en/architecture' },
-          { text: 'v4.4.0', link: `${REPO}/releases/tag/v4.4.0` }
+          { text: 'v4.5.0', link: `${REPO}/releases/tag/v4.5.0` }
         ],
         sidebar: enSidebar,
         search: enSearch,
@@ -179,7 +183,7 @@ export default defineConfig({
         darkModeSwitchTitle: 'Switch to dark theme',
         langMenuLabel: 'Change language',
         footer: {
-          message: 'Apache-2.0 licensed · bundles upstream @audio/decode 4.4.0 and Javet 6.0.5 · third-party notices are in the repository',
+          message: 'Apache-2.0 licensed · bundles upstream @audio/decode 4.4.0, @audio/encode 1.13.0 and Javet 6.0.5 · third-party notices are in the repository',
           copyright: 'Copyright © 2026 maxid · jaudio'
         }
       }

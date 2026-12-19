@@ -1,0 +1,6 @@
+name: @audio/resample-polyphase
+version: 1.1.0
+license: MIT
+author: Dmitry Iv. <dfcreative@gmail.com>
+repository: git+https://github.com/audiojs/resample.git
+note: MIT declared in package.json; the published package does not ship a standalone LICENSE file.

@@ -12,7 +12,7 @@ description: 从源码构建 jaudio、重新生成上游 JS/WASM bundle、运行
 - **Git**：bundle 构建脚本按固定提交获取上游；站点更新时间读取 Git 元数据。
 - **GPG / Maven Central 凭据**：只有实际部署到 Central 时才需要。
 
-仓库已经签入生成好的 `jaudio-bundle.js`，只构建 Java 库不需要 Node.js。
+仓库已经签入生成好的解码 `jaudio-bundle.js` 与编码 `jaudio-encode-bundle.js`，只构建 Java 库不需要 Node.js。
 
 ## 构建 Java 库
 
@@ -20,10 +20,10 @@ description: 从源码构建 jaudio、重新生成上游 JS/WASM bundle、运行
 mvn clean verify
 ```
 
-该命令执行 30 个集成测试并生成：
+该命令执行 42 个集成测试并生成：
 
-- `target/jaudio-4.4.0.jar`：普通 Maven 库 jar，约 1.1 MB；
-- `target/jaudio-4.4.0-all.jar`：附带 classifier `all` 的通用 jar，约 79 MB，内含五个平台的 V8 原生库、上游 JS/WASM 与许可证材料。
+- `target/jaudio-4.5.0.jar`：普通 Maven 库 jar，约 1.7 MB；
+- `target/jaudio-4.5.0-all.jar`：附带 classifier `all` 的通用 jar，约 79 MB，内含五个平台的 V8 原生库、上游 JS/WASM 与许可证材料。
 
 本地 Maven 仓库坐标：
 
@@ -31,7 +31,7 @@ mvn clean verify
 <dependency>
   <groupId>io.github.maxid</groupId>
   <artifactId>jaudio</artifactId>
-  <version>4.4.0</version>
+  <version>4.5.0</version>
 </dependency>
 ```
 
@@ -39,14 +39,14 @@ mvn clean verify
 
 ## 版本策略
 
-jaudio 的版本号跟随所封装的上游 `@audio/decode`：当前两者均为 **4.4.0**。
-以下三处必须同步，CI 会运行 `node scripts/check-version.mjs` 校验：
+jaudio 使用自己的语义化发布版本；`4.5.0` 是在保持 `@audio/decode 4.4.0` 兼容的同时加入 `@audio/encode 1.13.0` 的功能版本。两个上游引脚与发布版本分开记录，CI 运行 `node scripts/check-version.mjs` 校验：
 
-1. `pom.xml` 的项目 `<version>`；
-2. `scripts/build-js.mjs` 的 `UPSTREAM_VERSION`；
-3. `scripts/js/bridge-entry.js` 暴露的桥接 `version`。
+1. `pom.xml` 项目 `<version>` 与 `site/package.json` 的 `version` 相等（当前 `4.5.0`）；
+2. `pom.xml` 的 `<decode.version>4.4.0</decode.version>` == `scripts/build-js.mjs` 的 `DECODE.version` == `scripts/js/bridge-entry.js` 的 `version`；
+3. `pom.xml` 的 `<encode.version>1.13.0</encode.version>` == `ENCODE.version` == `scripts/js/encode-bridge-entry.js` 的 `version`；
+4. 两个上游 commit 与声明的固定提交匹配。
 
-升级上游时还需同步 `site/package.json`、README 与文档中的产物名，并重新运行全量测试与基准测试。
+升级任一上游时同步以上位置、README 与产物名，并重新运行全量测试与基准测试。
 
 ## 重新生成上游 bundle
 
@@ -56,15 +56,17 @@ node scripts/build-js.mjs
 
 脚本会：
 
-1. 获取固定提交 `audiojs/decode@58c36d894fb2f59e0d943d61f1b584d2777db7a2`；
-2. 按上游 `package-lock.json` 执行 `npm ci`；
-3. 只保留 core 白名单的格式注册，打成单个 IIFE；
-4. 写入 `src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js` 并记录 SHA-256。
+1. 获取固定提交 `audiojs/decode@58c36d894fb2f59e0d943d61f1b584d2777db7a2` 与 `audiojs/encode@ec691796d760d1f5481d0a7499ff42b75c3e7fc0`；
+2. 按各自上游 `package-lock.json` 执行 `npm ci`；
+3. 解码白名单保留 19 个格式注册，编码白名单保留 10 个注册（并移除未纳入格式的元数据 writer）；
+4. 分别打成单个 IIFE，写入 `src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js` 与 `jaudio-encode-bundle.js`，记录各自 SHA-256 与来源。
 
-完整 bundle（含 GPL/LGPL 解码器）必须显式指定 `--out`：
+完整 bundle（含 GPL/LGPL/FDK 编解码器）显式传入 `--full`；默认覆盖两个资源，也可输出到别处或只构建一侧：
 
 ```bash
-node scripts/build-js.mjs --full --out src/main/resources/io/github/maxid/jaudio/jaudio-bundle.js
+node scripts/build-js.mjs --full
+node scripts/build-js.mjs --full --out-dir /tmp/jaudio-full
+node scripts/build-js.mjs --full --target encode --out-dir /tmp/jaudio-full
 ```
 
 ## 运行压力与并发基准
@@ -79,9 +81,11 @@ node benchmarks/sync-site-data.mjs
 
 结果写入 `benchmarks/results/`：
 
-- `environment.json`：CPU、内存、系统、JDK、V8、Javet 与上游版本；
-- `stress-results.json`：逐格式持续压力、15 秒混合负载、延迟分位、JVM 堆与采样；
-- `concurrency-results.json`：1/2/4/8 个独立引擎的吞吐、加速比、效率、延迟、共享单引擎验证与 CPU 采样。
+- `environment.json`：CPU、内存、系统、JDK、V8、Javet 与两个上游 pin；
+- `stress-results.json`：解码 16 种格式持续压力、15 秒混合负载、延迟分位、JVM 堆与采样；
+- `concurrency-results.json`：解码 1/2/4/8 个独立引擎的吞吐、加速比、效率、延迟、共享单引擎验证与 CPU 采样；
+- `encode-stress-results.json`：编码 10 种格式持续压力、15 秒混合负载、编码大小、延迟、堆与采样；
+- `encode-concurrency-results.json`：1/2/4/8 个独立引擎的 FLAC 编码并发、共享单引擎与 CPU 采样。
 
 可通过 `--format-ms`、`--mixed-ms`、`--rounds`、`--target-ms` 调整时长。站点组件直接导入同步后的 JSON，因此重新运行基准并同步即可刷新性能页面。当前页面展示的是 `benchmarks/results/` 中签入的实测快照，不伪称实时监控。
 
@@ -146,7 +150,7 @@ GitHub API 返回的正式 URL 是 `https://bit.uscan.cn/jaudio/`；默认的 `h
 正式首次发布前仍需完成：
 
 1. 在 [Central Portal](https://central.sonatype.com/) 用 GitHub 账号 `maxid` 登录并确认 `io.github.maxid` 命名空间为 Verified；
-2. 在 `release` profile 中加入 `maven-source-plugin`、`maven-javadoc-plugin`、`maven-gpg-plugin` 与 `central-publishing-maven-plugin`，决定是否将约 79 MB 的 `all` classifier 一并发布（更推荐仅在 GitHub Releases 提供）；
+2. 在 `release` profile 中加入 `maven-source-plugin`、`maven-javadoc-plugin`、`maven-gpg-plugin` 与 `central-publishing-maven-plugin`，决定是否将约 80 MB 的 `all` classifier 一并发布（更推荐仅在 GitHub Releases 提供）；
 3. 创建 GPG 密钥并发布公钥，在 CI Secrets 或 `~/.m2/settings.xml` 中提供 Central User Token 与签名口令；
-4. 核对第三方许可证与 LGPL 合规，确认版本标签 `v4.4.0` 与 SCM 信息一致；
+4. 核对第三方许可证、解码侧 LGPL 与可选编码侧 GPL/LGPL/FDK 合规，确认版本标签 `v4.5.0` 与 SCM 信息一致；
 5. 先以手动发布模式上传并由 Portal 校验，再确认发布；Central 上已发布的 GAV 不可修改。

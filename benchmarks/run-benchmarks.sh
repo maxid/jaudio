@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-VERSION="4.4.0"
+VERSION="4.5.0"
 JAR="${JAUDIO_ALL_JAR:-target/jaudio-${VERSION}-all.jar}"
 SOURCES="benchmarks/src/main/java/io/github/maxid/jaudio/benchmarks/JaudioBenchmarks.java"
 CLASSES="benchmarks/target/classes"

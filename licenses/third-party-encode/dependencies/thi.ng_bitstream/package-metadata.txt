@@ -1,0 +1,6 @@
+name: @thi.ng/bitstream
+version: 2.4.54
+license: Apache-2.0
+author: Karsten Schmidt (https://thi.ng)
+repository: git+https://codeberg.org/thi.ng/umbrella.git
+note: metadata copied from the package installed by the pinned upstream lockfile; license text is in this directory when shipped by the package.

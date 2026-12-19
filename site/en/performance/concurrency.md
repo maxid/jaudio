@@ -1,30 +1,40 @@
 ---
 title: Concurrency Test
-description: Measured multi-engine scaling, shared-engine thread safety and contention overhead in jaudio 4.4.0.
+description: Thread safety, multi-engine parallel scaling and shared-engine contention for jaudio 4.5.0 decode and encode.
 pageClass: wide-page
 aside: false
 ---
 
 # Concurrency Test
 
-jaudio's concurrency model is “one engine is serialized and thread-safe; multiple engines run independently in parallel”. This suite validates both paths.
+jaudio's concurrency model is identical for decode and encode: **one engine is serialized and thread-safe; multiple engines run independently in parallel**. Decode uses a fixed FLAC workload; encode uses FLAC compression of 0.30-second PCM. Both directions are validated separately.
 
 ## Method
 
-- **Workload**: repeated decoding of the same 0.30-second FLAC fixture, `tone.flac`.
-- **Calibration**: a warmed single engine measured 1.1697 ms per decode on average; per-thread iterations are chosen so one round targets about 1.2 seconds per thread (1,026 decodes/thread here).
-- **Independent-engine scaling**: 1, 2, 4 and 8 threads. Each thread creates and warms its own `JaudioEngine`, then all start from a barrier and perform the same iteration count. We record wall time, per-thread call latency and system samples.
-- **Rounds**: three rounds per concurrency level, median reported. Engine creation and warm-up are outside timing.
-- **Correctness**: every call checks a full PCM fingerprint of the FLAC output; mismatches or exceptions count as errors.
-- **Shared engine**: eight threads call one `JaudioEngine` concurrently, each performing one quarter of the independent test's iterations, to validate thread safety, serialization cost and error freedom.
+- **Calibration**: a warmed engine measures average call latency; iterations per thread are chosen so a single-thread round targets about 1.2 seconds (decode ~0.77 ms → 1,566 calls/thread; encode ~1.45 ms → 830 calls/thread).
+- **Independent-engine scaling**: 1, 2, 4 and 8 threads. Each thread creates and warms **its own `JaudioEngine`**, starts from a barrier and performs the same iteration count. Engine setup/warm-up is outside timing; each level runs three rounds and reports median wall time, per-thread call latency and system samples.
+- **Shared engine**: eight threads call one `JaudioEngine`, each performing one quarter of the independent test's iterations, checking safety, serialization cost and correctness.
+- **Correctness**: each decode checks a FLAC PCM fingerprint; each encode compares output format, exact length and full byte hash. Failures/exceptions increment errors.
+
+## Decode concurrency
 
 <ConcurrencyReport lang="en" />
 
-## Reading the results
+### Reading decode results
 
-- **Two threads are close to linear**: median throughput rose 2.03× over one engine, which is linear within shared-host noise; four threads reached 3.84× (96.0% efficiency).
-- **Eight threads reached 5.39× / 67.4% efficiency**: calls do run concurrently, but the host already carries background load, and simultaneous V8/WASM execution is also limited by memory bandwidth, caches and performance/efficiency-core scheduling. JVM process CPU averaged 59.9%–66.5% of total 10-logical-CPU capacity; the process did not have eight cores to itself.
-- **A shared engine neither crashes nor mixes data**: eight threads completed 2,048 calls with zero errors at 1,402.30 decodes/s, about 92.7% of a standalone engine. Lock waiting raised per-call median latency from 0.53 ms to 4.65 ms, the direct cost of serialization.
-- **Production guidance**: a web service can share one high-throughput engine across requests; CPU-bound batch workloads can build a pool of independent engines sized to available cores and validated under load. Eight engines is a scaling illustration, not a universal optimum.
+- Two threads are near linear (1.88×, 94.0% efficiency); four threads reach 3.75× (93.8%); eight threads reach **8,681.54 decodes/s, 5.19× speedup and 64.9% efficiency**. With 9–16 background load on the shared 10-logical-CPU host, the JVM averaged only about 62.5% of full CPU capacity at eight threads.
+- Eight threads sharing one engine completed 3,128 decodes with zero errors at 1,577.18 decodes/s, **94.3%** of a standalone engine. Lock waiting raised p50 from 0.53 ms to 4.12 ms and p99 to 13.28 ms.
 
-See [System Load](/en/performance/system-load) for CPU, host-load and memory samples.
+## Encode concurrency
+
+Workload is FLAC encoding (`bitDepth=16`, `compression=5`) of decoded `tone.wav` PCM (48 kHz stereo, 0.30 seconds); every output is exactly 9,469 bytes. The same engine/thread/round method is used as for decode.
+
+<EncodeConcurrencyReport lang="en" />
+
+### Reading encode results
+
+- **Two threads reach 1.95× (97.5%); four reach 3.84× (96.0%); eight reach 4,343.10 encodes/s, 5.85× and 73.1% efficiency.** At eight threads the JVM process averaged about 63.8% of total CPU capacity. Scaling is better than decode's concurrent trend, but is still limited by co-tenant load on this shared host; eight is not a universal optimum.
+- **One shared engine with eight threads** completed 1,656 FLAC encodes with zero errors at 727.34 encodes/s, **98.0%** of the standalone single-engine baseline. A 1.3 ms encode makes lock waiting raise p50 to 3.98 ms; p95/p99 reach 31.75/37.73 ms, showing requests queue on a shared engine.
+- **Production guidance**: lightweight requests can share a high-throughput engine. CPU-bound batches should use a measured engine pool sized to available cores, and rate-limit long calls such as Ogg Vorbis separately. Do not create engines without bound; each initializes a V8 isolate and both bundles.
+
+See [System Load](/en/performance/system-load) for CPU, host-load and heap samples.

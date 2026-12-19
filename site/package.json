@@ -1,6 +1,6 @@
 {
   "name": "jaudio-site",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "private": true,
   "type": "module",
   "description": "Bilingual VitePress documentation and benchmark site for jaudio",
