@@ -27,8 +27,6 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - name: Install site dependencies
         working-directory: site
         run: npm ci

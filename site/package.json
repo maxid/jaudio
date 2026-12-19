@@ -13,6 +13,7 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "search-insights": "2.17.3",
     "vitepress": "1.6.4"
   }
 }

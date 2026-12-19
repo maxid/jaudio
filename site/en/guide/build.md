@@ -120,7 +120,7 @@ site/.vitepress/theme/components/     Vue tables and charts driven by measured J
 3. uploads `site/.vitepress/dist` as the Pages artifact;
 4. deploys with `actions/deploy-pages` to `https://maxid.github.io/jaudio/`.
 
-`site/.vitepress/config.mjs` pins `base` to `/jaudio/`, matching the project-site path. On first use, set repository **Settings → Pages → Build and deployment → Source** to **GitHub Actions**; the workflow also requests `configure-pages` with enablement.
+`site/.vitepress/config.mjs` pins `base` to `/jaudio/`, matching the project-site path. The repository must first have Pages enabled with **Settings → Pages → Build and deployment → Source** set to **GitHub Actions**, or be enabled through the Pages API with a token that has repository administration permission.
 
 After pushing to `main`, the deployed URL appears in the Actions `deploy` job output or repository Pages settings. The result is a static site and needs no extra server.
 

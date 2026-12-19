@@ -58,9 +58,9 @@ cd site && npm run build
 
 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) 在 `main` push 或手动触发时：
 
-1. `actions/configure-pages@v5`（`enablement: true`）配置 Pages；
+1. `actions/configure-pages@v5` 读取已启用的 Pages 配置；
 2. 在 `site/` 执行 `npm ci && npm run build`；
 3. 上传 `.vitepress/dist`；
 4. 用 `actions/deploy-pages@v4` 部署。
 
-首次如果组织策略禁止 `GITHUB_TOKEN` 自动启用 Pages，请在仓库 **Settings → Pages → Build and deployment → Source** 手动选择 **GitHub Actions** 后重跑工作流。CI 的 `VitePress bilingual site` job 会在 pull request 阶段单独构建站点。
+`GITHUB_TOKEN` 无法首次创建 Pages 站点（会报 `Resource not accessible by integration`），因此需要仓库管理员在初次时于 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**，或使用具有仓库管理权限的 token 调用 Pages API 启用。之后每次推送 `main` 自动部署。CI 的 `VitePress bilingual site` job 会在 pull request 阶段单独构建站点。

@@ -266,7 +266,7 @@ licenses/                                third-party license texts
 docs/ARCHITECTURE.md                     architecture and design record (Chinese; English on the site)
 ```
 
-GitHub Pages deploys through [.github/workflows/pages.yml](.github/workflows/pages.yml) on pushes to `main` or manual dispatch. On first use select **GitHub Actions** under repository **Settings → Pages → Source**; the workflow also requests automatic enablement. The main CI workflow builds the site and checks bundle reproducibility and version alignment.
+GitHub Pages deploys through [.github/workflows/pages.yml](.github/workflows/pages.yml) on pushes to `main` or manual dispatch. Pages is enabled for this repository with **GitHub Actions** as its source (a recreated repository must enable Pages again under **Settings → Pages → Source**). The main CI workflow builds the site and checks bundle reproducibility and version alignment.
 
 ## Verification
 

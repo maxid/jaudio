@@ -267,7 +267,7 @@ npm ci
 npm run build     # 输出 site/.vitepress/dist，base 为 /jaudio/
 ```
 
-GitHub Pages 部署由 [.github/workflows/pages.yml](.github/workflows/pages.yml) 在推送到 `main` 时自动执行；首次使用需在仓库 Pages 设置中选择 **GitHub Actions** 作为来源（工作流也配置了自动启用）。主 CI 工作流会构建站点并校验 bundle 与版本一致性。
+GitHub Pages 部署由 [.github/workflows/pages.yml](.github/workflows/pages.yml) 在推送到 `main` 时自动执行；仓库 Pages 已启用且来源为 **GitHub Actions**（迁移或重建仓库时需在 Settings → Pages 重新启用）。主 CI 工作流会构建站点并校验 bundle 与版本一致性。
 
 需要从上游重新生成时：
 
