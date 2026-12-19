@@ -73,4 +73,4 @@ benchmarks/run-benchmarks.sh --out /tmp/jaudio-bench-smoke \
 | JVM 堆 | 压测前 15.9 MiB，结束 185.5 MiB，显式 GC 后 9.1 MiB |
 | 主机 1 分钟负载 | 测试前 15.93，压力后 12.93，并发后 17.04（10 逻辑核） |
 
-**重要限制**：这是一台负载较高的共享开发机，存在其他工作负载，没有 CPU 绑定、频率控制或隔离环境；结果用于相对观察和复现，不应作为受控性能实验室的绝对基准。英文说明、图表和逐格式明细见 <https://maxid.github.io/jaudio/en/performance/> 或 `site/` 源码。
+**重要限制**：这是一台负载较高的共享开发机，存在其他工作负载，没有 CPU 绑定、频率控制或隔离环境；结果用于相对观察和复现，不应作为受控性能实验室的绝对基准。线上英文说明、图表和逐格式明细见 <https://bit.uscan.cn/jaudio/en/performance/>，也可查看 `site/` 源码。

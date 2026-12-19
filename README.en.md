@@ -1,6 +1,6 @@
 # jaudio
 
-[简体中文](README.md) | **English** | [Documentation](https://maxid.github.io/jaudio/en/) | [中文站点](https://maxid.github.io/jaudio/)
+[简体中文](README.md) | **English** | [Documentation](https://bit.uscan.cn/jaudio/en/) | [中文站点](https://bit.uscan.cn/jaudio/)
 
 **Use [`@audio/decode`](https://github.com/audiojs/decode) JS/WASM audio decoding directly from the JVM.**
 
@@ -49,16 +49,18 @@ Float32Array channels ──direct TypedArray copy──▶ Java float[] / Audio
 - **Efficient data exchange**: encoded bytes enter as `Uint8Array` and PCM returns as `Float32Array`, never as strings.
 - **A real Java API**: immutable `AudioData`, an `AutoCloseable` engine and explicit `JaudioException` / `UnsupportedFormatException`.
 
-The full design record, including alternatives, threading and the TypedArray compatibility fix, is on the [English Architecture page](https://maxid.github.io/jaudio/en/architecture.html) and in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Chinese).
+The full design record, including alternatives, threading and the TypedArray compatibility fix, is on the [English Architecture page](https://bit.uscan.cn/jaudio/en/architecture.html) and in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (Chinese).
 
 ## Bilingual documentation site and measured performance
 
 The VitePress site under [`site/`](site) deploys to GitHub Pages through GitHub Actions:
 
-- English site: <https://maxid.github.io/jaudio/en/>
-- 中文站点：<https://maxid.github.io/jaudio/>
+- English site: <https://bit.uscan.cn/jaudio/en/>
+- 中文站点：<https://bit.uscan.cn/jaudio/>
 
 It includes quick-start, formats and licenses, architecture, build/release notes and dedicated **stress**, **concurrency** and **system-load** sections rendered from measured JSON results.
+
+> **Deployment URL note:** the GitHub Pages user site under `maxid/maxid.github.io` binds the custom domain `bit.uscan.cn`, and project sites inherit it. GitHub's API reports `https://bit.uscan.cn/jaudio/` as the project URL; `https://maxid.github.io/jaudio/` is redirected by GitHub to that domain. Use the HTTPS custom-domain links above. If the user-site custom domain is removed later, update the site's `SITE` constant and documentation links back to `maxid.github.io/jaudio/`.
 
 Snapshot from 2026-12-19 on an Apple M1 Max (10 logical CPUs / 64 GiB, shared development host):
 
@@ -284,13 +286,14 @@ Actually executed in the development environment:
   | macOS x86_64 | Rosetta + Temurin 17 x86_64 JRE, universal jar, multi-format | Pass |
   | Linux arm64 | Docker `eclipse-temurin:17-jre` (linux/arm64), universal jar, multi-format | Pass |
   | Linux x86_64 | Docker `--platform linux/amd64` (OrbStack emulation), universal jar, multi-format | Pass |
-  | Windows x86_64 | Native DLL packaged and CI configured; cannot run Windows on this macOS host | Pending CI/Windows host |
+  | Windows x86_64 | GitHub Actions `windows-latest` runner executed `mvn verify` and the standalone universal-jar smoke test | Pass |
 
-  CI configures Temurin 11 on Linux x64/arm64, macOS arm64/x64 and Windows x64, plus bundle reproducibility, version alignment and VitePress site build checks. Pushes to `main` are built and deployed by the GitHub Pages workflow.
+  CI configures Temurin 11 on Linux x64/arm64, macOS arm64/x64 and Windows x64, plus bundle reproducibility, version alignment and VitePress site build checks. After pushing to `main`, all seven CI jobs (five platforms, bundle reproducibility and bilingual site build) passed, and the GitHub Pages workflow built and deployed successfully. Live Chinese and English home, stress and concurrency pages were fetched over HTTPS and verified.
 
 - Stress, concurrency and system-load benchmarks ran end to end: 16 formats × 2 s plus a 15 s mixed workload (11,344 decodes, 0 errors); 1/2/4/8 independent engines × 3 rounds plus 2,048 calls on a shared engine (0 errors); CPU, load and heap sampled every 250 ms. Raw data is in `benchmarks/results/`.
 - The full local bundle was also tested: generated into a temporary resource, built, exercised with the real Java API on M4A, AAC, ALAC, AC-3, DTS, APE, WMA, E-AC-3, MP4 (AAC), WebM (Opus), AVI (MP3) plus a WAV regression (12 fixtures), then the default core bundle was restored and the final build rerun.
 - VitePress production build succeeds for 18 bilingual content pages. Chromium screenshots and console checks covered Chinese and English homes, stress/concurrency/system-load pages, a guide page and mobile layouts with zero console errors or failed requests.
+- The repository is pushed to `main`, tag `v4.4.0` points at the validated commit, and GitHub Pages is enabled with Source: GitHub Actions and deployed; live resources were verified over HTTPS.
 
 ## Current scope and limitations
 

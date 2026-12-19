@@ -124,10 +124,14 @@ site/.vitepress/theme/components/     读取实测 JSON 的 Vue 图表与表格�
 1. 推送到 `main` 或手动 `workflow_dispatch` 触发；
 2. 使用 Node.js 22 执行 `npm ci && npm run build`；
 3. 上传 `site/.vitepress/dist` 为 Pages artifact；
-4. 由 `actions/deploy-pages` 部署到 `https://maxid.github.io/jaudio/`。
+4. 由 `actions/deploy-pages` 部署；实际访问地址为 `https://bit.uscan.cn/jaudio/`。
 
 `site/.vitepress/config.mjs` 将 `base` 固定为 `/jaudio/`，匹配项目站点路径。仓库需要先在 GitHub
 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**，或由具有仓库管理权限的 token 通过 Pages API 启用。
+
+`maxid/maxid.github.io` 用户站绑定了自定义域名 `bit.uscan.cn`，GitHub Pages 的项目站点会继承它，因此
+GitHub API 返回的正式 URL 是 `https://bit.uscan.cn/jaudio/`；默认的 `https://maxid.github.io/jaudio/` 会重定向到此。
+如果以后解除用户站的自定义域名，请同步修改 `.vitepress/config.mjs` 的 `SITE` 与 README 链接。
 
 推送到 `main` 后，Pages URL 可在 Actions 的 `deploy` job 输出或仓库 Pages 设置中查看。站点为纯静态资源，不需要额外服务器。
 

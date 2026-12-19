@@ -1,6 +1,6 @@
 # jaudio
 
-**简体中文** | [English](README.en.md) | [在线文档](https://maxid.github.io/jaudio/) | [English site](https://maxid.github.io/jaudio/en/)
+**简体中文** | [English](README.en.md) | [在线文档](https://bit.uscan.cn/jaudio/) | [English site](https://bit.uscan.cn/jaudio/en/)
 
 **在 JVM 里直接使用 [`@audio/decode`](https://github.com/audiojs/decode) 的 JS/WASM 音频解码能力。**
 
@@ -61,9 +61,11 @@ Float32Array 声道 ──TypedArray 直接拷贝──▶ Java float[] / AudioD
 
 文档站点使用 VitePress 构建，源码在 [`site/`](site)，通过 GitHub Actions 部署到 GitHub Pages：
 
-- 中文站点：<https://maxid.github.io/jaudio/>
-- English site：<https://maxid.github.io/jaudio/en/>
+- 中文站点：<https://bit.uscan.cn/jaudio/>
+- English site：<https://bit.uscan.cn/jaudio/en/>
 - 页面包含快速开始、格式与许可证、架构、构建发布，以及由真实基准结果驱动的**压力测试、并发测试、系统负载**专区。
+
+> **部署地址说明**：`maxid` 账号的 GitHub Pages 用户站（`maxid/maxid.github.io`）绑定了自定义域名 `bit.uscan.cn`，项目站点继承该域名，GitHub API 返回的正式地址为 `https://bit.uscan.cn/jaudio/`。默认地址 `https://maxid.github.io/jaudio/` 会被 GitHub 重定向到该域名下的 `/jaudio/`；建议直接使用上方的 HTTPS 自定义域名链接。若以后解除用户站的自定义域名，需要把站点 `SITE` 常量和文档链接改回 `maxid.github.io/jaudio/`。
 
 2026-12-19 在 Apple M1 Max（10 逻辑核 / 64 GiB，共享开发机）上的实测摘要：
 
@@ -318,16 +320,18 @@ docs/ARCHITECTURE.md                架构、备选方案与实现细节
   | macOS x86_64 | Rosetta + Temurin 17 x86_64 JRE，运行通用 jar（含 WAV/MP3/FLAC/Vorbis/Opus/AIFF/CAF/QOA/DSF/DFF/GSM/WavPack/TTA/MPC/MOD/MPTM） | 通过 |
   | Linux arm64 | Docker `eclipse-temurin:17-jre`（linux/arm64），运行通用 jar，多格式 | 通过 |
   | Linux x86_64 | Docker `--platform linux/amd64`（OrbStack 模拟），运行通用 jar，多格式 | 通过 |
-  | Windows x86_64 | 已打包对应原生 DLL 并配置 CI；当前 macOS 环境无法本地运行 Windows | 待 CI/Windows 机器验证 |
+  | Windows x86_64 | GitHub Actions `windows-latest` runner 实际运行 `mvn verify` 与独立通用 jar 冒烟测试 | 通过 |
 
   [CI 工作流](.github/workflows/ci.yml) 配置了 Linux x64/arm64、macOS arm64/x64、Windows x64 的
-  Temurin 11 测试矩阵、bundle 可复现性、版本一致性与 VitePress 站点构建检查；推送到 `main` 后由
-  [Pages 工作流](.github/workflows/pages.yml) 构建并部署双语文档站点。
+  Temurin 11 测试矩阵、bundle 可复现性、版本一致性与 VitePress 站点构建检查。推送到 `main` 后，
+  `CI` 的 7 个 job（五个平台 + bundle 可复现性 + 双语站点构建）全部通过，[Pages 工作流](.github/workflows/pages.yml)
+  也构建并部署成功；已通过 HTTPS 访问线上中英文首页、压力测试和并发测试页面确认内容与资源加载正常。
 - 可选完整构建也实际执行过：临时生成 full bundle 后打包，用真实 Java API 解码了 M4A、AAC、ALAC、AC-3、DTS、
   APE、WMA、E-AC-3、MP4（AAC）、WebM（Opus）、AVI（MP3）以及普通 WAV，共 12 个额外/回归夹具全部成功；
   随后恢复了默认 core bundle 并重新执行最终测试。
 - 真实基准测试完整执行：压力测试 16 种格式各 2 秒 + 15 秒混合负载（11,344 次解码、0 错误）；并发测试 1/2/4/8 个独立引擎各 3 轮 + 8 线程共享单引擎 2,048 次调用（0 错误），并采集 250 ms 间隔的主机/JVM CPU、负载与堆指标。数据见 `benchmarks/results/`。
 - VitePress 生产构建成功（中英文共 18 个内容页面），使用 Chromium 对中英文首页、性能页面、指南与移动端布局做截图与交互控制台检查，未发现控制台错误或资源加载失败。
+- GitHub 仓库已推送 `main` 且标签 `v4.4.0` 指向通过验证的最新提交；GitHub Pages 已启用（Source: GitHub Actions）并完成部署，线上资源通过 HTTPS 校验。
 
 ## 当前范围与限制
 

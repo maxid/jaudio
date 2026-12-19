@@ -1,6 +1,6 @@
 # jaudio documentation site
 
-VitePress 1.6.4 构建的中英文双语文档与性能实测站点，部署目标为 GitHub Pages 项目站点 <https://maxid.github.io/jaudio/>。
+VitePress 1.6.4 构建的中英文双语文档与性能实测站点，部署在 GitHub Pages 项目站点 <https://bit.uscan.cn/jaudio/>。`maxid` 账号的用户站绑定了自定义域名 `bit.uscan.cn`，项目站点继承该域名；GitHub 默认地址 `https://maxid.github.io/jaudio/` 会重定向到此。
 
 ## 本地开发与构建
 

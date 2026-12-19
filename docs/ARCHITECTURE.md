@@ -4,7 +4,7 @@
 `scripts/check-version.mjs` 在 CI 中校验 `pom.xml`、`scripts/build-js.mjs` 的 `UPSTREAM_VERSION`
 和桥接入口的版本字面量，避免生成了新 bundle 却忘记升级 Java 产物版本。
 
-项目主页：<https://github.com/maxid/jaudio>；中英文 VitePress 站点：<https://maxid.github.io/jaudio/>。
+项目主页：<https://github.com/maxid/jaudio>；中英文 VitePress 站点：<https://bit.uscan.cn/jaudio/>。
 仓库坐标已迁移为 `io.github.maxid:jaudio:4.4.0` 与 Java 包 `io.github.maxid.jaudio`。
 站点性能专区的压力、并发与系统负载数字来自 `benchmarks/` 实际运行结果，基准复现说明见 `benchmarks/README.md`。
 

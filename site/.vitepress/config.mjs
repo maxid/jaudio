@@ -1,7 +1,8 @@
 import { defineConfig } from 'vitepress'
 
 const REPO = 'https://github.com/maxid/jaudio'
-const SITE = 'https://maxid.github.io/jaudio/'
+// GitHub Pages for this account inherits the custom domain of maxid/maxid.github.io.
+const SITE = 'https://bit.uscan.cn/jaudio/'
 
 const zhSidebar = [
   {
